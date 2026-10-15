@@ -592,13 +592,19 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
       if (no) no.textContent = pad(i + 1);
     });
   }
-  // 全列表按创建时间倒序重排：删除/修改/新增任意组合后保证顺序一致。
+  // 全列表重排：删除/修改/新增任意组合后保证顺序一致。
   // （added 不一定是新 memo——删除导致后位条目挤进前 limit 时它也相对快照算新增，
-  //   无脑 prepend 会把旧条目顶到最顶，所以统一交给时间排序修正。）
+  //   无脑 prepend 会把旧条目顶到最顶，所以统一交给排序修正。）
+  // 排序键与 utils/memos 的 selectDisplaySet **同口径**：置顶在前，其余按 createTime（data-time）倒序。
+  // 两处必须一致——服务端给集合、客户端排顺序，口径不同会让刷新后的列表与首屏不一样。
+  const pinRank = (el: HTMLElement) => (el.dataset.pinned === 'true' ? 0 : 1);
   function reorderList() {
     if (!listEl) return;
     moments()
-      .sort((a, b) => (b.dataset.time || '').localeCompare(a.dataset.time || ''))
+      .sort(
+        (a, b) =>
+          pinRank(a) - pinRank(b) || (b.dataset.time || '').localeCompare(a.dataset.time || '')
+      )
       .forEach((el) => listEl.appendChild(el));
   }
 

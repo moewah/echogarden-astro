@@ -157,6 +157,8 @@ export interface Memo {
   /** 长文折叠：预估行数超过阈值（`memosConfig.display.fold`）时为 true，卡片据此渲染
    *  折叠开关与裁剪层。只是视觉裁剪——content 始终是完整正文。不渲染、不进结构化数据。 */
   collapsible?: boolean;
+  /** 置顶（Memos 原生 `pinned`）：卡片头部的置顶标记与列表排序用 */
+  pinned?: boolean;
   /** 更新时间 RFC3339（同步 diff 用，不渲染） */
   updateTime: string;
   /** 展示日期 YYYY.MM.DD（createTime 的本地时区派生值） */
@@ -191,6 +193,8 @@ export interface RawMemo {
   visibility?: string;
   tags?: string[];
   content: string;
+  /** v0.30 起 Memo.pinned：实例里置顶的记录（实测 0.31 返回，字段一直存在） */
+  pinned?: boolean;
   attachments?: Array<{ name: string; filename: string; type?: string }>;
 }
 
@@ -378,6 +382,32 @@ function estimateMemoLines(md: string): number {
 }
 
 /**
+ * 展示集合（**页面与增量端点的唯一口径**）：白名单过滤 → 置顶在前、其余按 createTime 倒序 → 取前 limit。
+ *
+ * - 置顶的「捞回」是排序的副产品：置顶整段排在时间序之前，于是即使它在时间窗口之外也照样在集合里；
+ *   总数仍受 limit 约束，被挤掉的是时间序里最旧的一条非置顶记录。
+ * - 排序键只用 createTime：它就是卡片上印的那个日期。用 updateTime 排序会让被编辑过的旧记录压住新记录
+ *   （卡片上印着 10.08 却排在印着 10.12 的之上），而 updateTime 根本不在卡片上，读者读到的是「排序坏了」。
+ *   updateTime 只承担变更检测（diff 与 LAST SYNCED），与排序无关。
+ * - 置顶只改顺序，不改可见性：白名单与 PUBLIC 过滤照旧生效，置顶但不在白名单的 memo 依然不显示。
+ *
+ * 边界（Fail Loud，不静默）：静态页只取一页（`fetchMemoList`，200 条）——若置顶的是一条比最新 200 条
+ *   更旧的记录，它不在 raws 里，本函数无从捞回；而增量端点走 `fetchAllMemos` 全量分页，会把它算作
+ *   added 插进来，于是首屏与刷新后不一致。实测实例 166 条（2026-10-16）未触及单页上限；条数接近 200 时
+ *   把静态页也改成全量分页。
+ */
+export function selectDisplaySet(
+  raws: RawMemo[],
+  tags: readonly string[],
+  limit: number
+): RawMemo[] {
+  const tagged = raws.filter((m) => (m.tags || []).some((t) => tags.includes(t)));
+  // RFC3339 字典序 == 时间序
+  const byTime = [...tagged].sort((a, b) => b.createTime.localeCompare(a.createTime));
+  return [...byTime.filter((m) => m.pinned), ...byTime.filter((m) => !m.pinned)].slice(0, limit);
+}
+
+/**
  * 原始 memo → 展示条目：白名单 tag 过滤、渲染、附件 URL 拼装。
  * 附件 URL 契约：GET /file/attachments/{uid}/{filename}（uid 取自 attachment.name）。
  */
@@ -398,9 +428,7 @@ export async function renderMemoItems(
 
   // tag 清理规则只依赖白名单，整批共用一条正则
   const tagPattern = memoTagPattern(tags);
-  const selected = raws
-    .filter((m) => (m.tags || []).some((t) => tags.includes(t)))
-    .slice(0, limit);
+  const selected = selectDisplaySet(raws, tags, limit);
   // 图片附件全集（含正文内联引用的）：结构化数据与首图判定口径
   const imagesByMemo = selected.map((m) => imageAttachments(m, siteUrl));
   // 首图优先加载：列表里第一个含图的 memo（与 Moments.astro 取 priorityMemoUid 同一口径）
@@ -437,6 +465,7 @@ export async function renderMemoItems(
     return {
       uid: m.uid,
       collapsible: fold.enabled && estimateMemoLines(body) > foldThreshold,
+      pinned: m.pinned === true,
       updateTime: m.updateTime,
       createTime: m.createTime,
       date: formatMemoDate(m.createTime),
@@ -546,7 +575,7 @@ export interface SyncResult {
 }
 
 /**
- * 增量同步编排：拉全量 → 白名单过滤 → createTime 倒序取前 limit → diff → 新增/修改渲染为卡片 HTML。
+ * 增量同步编排：拉全量 → 白名单过滤 → 置顶在前、其余 createTime 倒序取前 limit → diff → 新增/修改渲染为卡片 HTML。
  * 失败返回 null（调用方降级提示）。token 只在本服务端函数中使用，绝不下发。
  */
 export async function syncMemos(
@@ -559,11 +588,8 @@ export async function syncMemos(
       memosConfig.auth.siteUrl,
       memosConfig.auth.token
     );
-    // 展示集合：白名单过滤 + createTime 倒序 + 前 limit（RFC3339 字典序 == 时间序）
-    const tagged = raws
-      .filter((m) => (m.tags || []).some((t) => memosConfig.tags.includes(t)))
-      .sort((a, b) => b.createTime.localeCompare(a.createTime))
-      .slice(0, limit);
+    // 展示集合：与静态页同一函数（selectDisplaySet）——两边口径必须一致，否则 diff 会把边界卡片误判为新增/删除
+    const tagged = selectDisplaySet(raws, memosConfig.tags, limit);
     const { added, updated, removed } = diffMemos(prev, tagged);
     // 合并渲染以复用单次 marked/shiki 管线；Promise.all 保序，added 在前 updated 在后。
     // 不传 prioritize：增量追加的卡片不是首屏，保持 lazy（同 MomentCard 的增量路径）。

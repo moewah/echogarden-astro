@@ -4,6 +4,7 @@
 // Copyright (c) EchoGarden (https://github.com/moewah/echogarden-astro)
 // Licensed under MIT
 import { i18n } from '@i18n';
+import Icon from '@components/Icon.astro';
 import type { Memo } from '@/utils/memos';
 
 // 动态卡片组件 —— 卡片结构与样式的单一事实源。
@@ -35,15 +36,26 @@ const dateIso = m.date.replace(/\./g, '-');
   data-uid={m.uid}
   data-tags={JSON.stringify(m.tags ?? [])}
   data-time={m.createTime}
+  data-pinned={m.pinned ? 'true' : undefined}
 >
   {
     // 折叠开关：状态源。必须是卡片的**首个子节点**——正文裁剪层与封底条按钮都用兄弟选择器（~）
     // 读它，多包一层就失效。sr-only 只做视觉隐藏，仍可 Tab 聚焦（焦点环画到可见的 label 上）。
     foldable && <input type="checkbox" id={`memo-fold-${m.uid}`} class="memo-fold-toggle sr-only" />
   }
-  {/* 卡片三带：头（编号 + 分类）/ 正文 / 底（日期）。编号替代原来的头像与昵称，分类胶囊靠右。 */}
+  {/* 卡片三带：头（置顶标记 + 编号 + 分类）/ 正文 / 底（日期）。编号替代原来的头像与昵称，分类胶囊靠右。 */}
   <header class="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-[15px] py-3 border-b border-[var(--hair)] font-mono text-[10.5px] tracking-[0.07em] text-[var(--faint)]">
-    <span class="moment-no font-semibold tracking-[0.13em] text-[var(--accent)]">{no}</span>
+    {
+      // 置顶标记（AGENTS 10.5px 内容级元数据档；图形走 Icon 的内联线性 SVG）。
+      // 同排不能出现两枚 accent：置顶标记拿 accent，编号退 faint（见下方 scoped 注释，AGENTS §1.1 单语义）。
+      m.pinned && (
+        <span class="memo-pin">
+          <Icon name="pin" class="memo-pin-icon" />
+          {i18n.moments.pinned}
+        </span>
+      )
+    }
+    <span class={`moment-no tracking-[0.13em] ${m.pinned ? 'font-normal text-[var(--faint)]' : 'font-semibold text-[var(--accent)]'}`}>{no}</span>
     {
       (m.tags ?? []).length > 0 && (
         // 胶囊 11.5px mono（AGENTS 1.2 的字段行与交互档），与影辑详情页 `dl` 里那枚同一款
@@ -157,6 +169,24 @@ const dateIso = m.date.replace(/\./g, '-');
      底部 20px 比顶部 15px 宽一拍：正文末行到封底条之间需要比段间多一点余量。 */
   .memo-body {
     padding: 15px 15px 20px;
+  }
+  /* ===== 置顶（Memos 原生 pinned）=====
+     头部字段标记而不是戳记：一个板块最多一枚戳记（AGENTS §2.3），而置顶可以有多条。
+     置顶标记与编号抢 accent：新增的信息（置顶）拿 accent，原有的位置信息（编号）退 faint（§1.1 单语义）。
+     编号那两个类名在模板里按 pinned 二选一，**不在这里覆盖**——utility 同族（font-semibold / font-normal）
+     谁生效看生成顺序，靠 scoped 规则去压会变成一场看不见的优先级战。
+     编号本身仍由位置派生，置顶卡照常占号（001 落在第一张卡上，不分两套索引）。 */
+  .memo-pin {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--accent);
+    font-weight: 600;
+    letter-spacing: 0.13em;
+  }
+  .memo-pin-icon {
+    width: 12px;
+    height: 12px;
   }
   /* ===== 长文折叠（纯 CSS，零浏览器 JS）=====
      开关是卡片首子节点的 sr-only checkbox，正文与封底条按钮都用兄弟选择器读它的状态。

@@ -15,7 +15,7 @@ export interface MemosConfig {
     enabled: boolean;
   };
   display: {
-    /** 展示条数上限：动态页取最近 N 条，同一值同时决定增量同步端点的比对集合大小。 */
+    /** 展示条数上限：动态页取最近 N 条（置顶在前、其余 createTime 倒序），同一值同时决定增量同步端点的比对集合大小；置顶记录占这个额度。 */
     limit: number;
     fold: {
       /** 长文折叠开关：false 时卡片不渲染开关、不裁剪、估算器整个跳过。 */
