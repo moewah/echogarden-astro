@@ -40,6 +40,16 @@ export const zh = {
     since: 'SINCE / 建站',
     updated: 'UPDATED / 更新',
     indexTitle: '目录',
+    // 目录末行「另一卷」：留言（CORR）以卷号身份进目录，不是板块——所以编号位显示卷号而不是 SEC 序号，
+    // 也不参与序号生成与板块开关的顺延。中文名与顶栏的「留言」不同名，与「周刊 ↔ 拾趣周刊」同理：
+    // 目录行用描述性名字（对照其余 7 行的 高光定格 / 我在别处 / 赞助支持）。
+    // 编号取 i18n.sections.guestbook.no（CORR），路由取 routesConfig.guestbook，两者都是既有事实源。
+    // 英文副标必须与 i18n.guestbook.filing（留言页卡片抬头「Guest Filing — 留言归档单」）里的拉丁名一致——
+    // 那是这枚东西活着的名字，改一处就得改两处（曾误用过已删孤儿键 sections.guestbook.en 的 `Filing Slip`）。
+    otherVolume: {
+      title: '留言归档单',
+      en: 'GUEST FILING',
+    },
     // 序号由 utils/sections.ts 生成（影辑开关联动过滤与重排），此处只维护文案与锚点
     nav: [
       { title: '关于我', en: 'ABOUT ME', href: '#about' },

@@ -114,11 +114,21 @@ const updatedAt = (() => {
             nav.map((item) => (
               <a
                 href={item.href}
-                class="group grid grid-cols-[64px_1fr_auto] max-sm:grid-cols-[48px_1fr_auto] gap-4 items-baseline py-[12.5px] border-b border-[var(--hair)] font-mono text-xs tracking-[0.08em] text-[var(--soft)] transition-all hover:pl-2.5"
+                class={`group grid grid-cols-[64px_1fr_auto] max-sm:grid-cols-[48px_1fr_auto] gap-4 items-baseline py-[12.5px] border-b border-[var(--hair)] font-mono text-xs tracking-[0.08em] text-[var(--soft)] transition-all hover:pl-2.5`}
               >
-                <span class="text-[var(--accent)] font-semibold transition-colors group-hover:bg-[var(--accent)] group-hover:text-white">{item.no}</span>
+                <span class={`text-[var(--accent)] font-semibold transition-colors group-hover:bg-[var(--accent)] group-hover:text-white${item.other ? ' tracking-[0.14em]' : ''}`}>{item.no}</span>
                 <span class="text-[var(--ink)] font-medium">{item.title}</span>
-                <span>{item.en}</span>
+                <span class="inline-flex items-baseline gap-1.5">
+                  <span>{item.en}</span>
+                  {
+                    // 末行是「另一卷」（留言 / CORR）而不是板块：区分靠卷号 + 英文副标 + 这枚「离开本页」的箭头，
+                    // **不靠线**——目录内部的分隔属发丝线层级，实线（--line）只给板块边界与表头用，越级会把它读成新板块的开头。
+                    // 箭头与 Highlights / Projects 列表项同一枚标记，mono 10.5px（AGENTS §1.2 出链标记档）。
+                    item.other && (
+                      <span class="font-mono text-[10.5px] text-[var(--faint)] transition-colors group-hover:text-[var(--accent)]" aria-hidden="true">↗</span>
+                    )
+                  }
+                </span>
               </a>
             ))
           }

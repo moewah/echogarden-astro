@@ -3,7 +3,7 @@
 // Copyright (c) EchoGarden (https://github.com/moewah/echogarden-astro)
 // Licensed under MIT
 
-import { albumsConfig, weeklyConfig, remoteBlogConfig, projectsConfig } from '@config/index';
+import { albumsConfig, routesConfig, weeklyConfig, remoteBlogConfig, projectsConfig } from '@config/index';
 import { i18n } from '@i18n';
 
 // 首页板块编号（SEC.NN）生成制：板块顺序是唯一事实，编号在构建时推导。
@@ -29,7 +29,11 @@ export const sectionNo: Record<SectionKey, string> = Object.fromEntries(
 ) as Record<SectionKey, string>;
 
 // hero 目录：与板块同序同源，开关联动过滤与重排。
-export const heroNav = i18n.hero.nav
+// 末行不是板块：留言（CORR）以「另一卷」的身份进目录——编号位显示卷号（来自
+// i18n.sections.guestbook.no）而不是 SEC 序号，所以**不进序号生成**，也不参与板块开关的顺延；
+// href 取 routesConfig.guestbook（另一个页面的门，行尾 ↗ 预告它离开本页）。
+// 每一行都带 other 字段（板块项 false）：行形状一致，模板里读 item.other 才不会碰到联合类型收不紧的问题。
+const sectionRows = i18n.hero.nav
   .filter((item) => {
     if (item.href === '#highlights') return albumsConfig.enabled;
     if (item.href === '#weekly') return weeklyConfig.enabled;
@@ -37,4 +41,15 @@ export const heroNav = i18n.hero.nav
     if (item.href === '#projects') return projectsConfig.enabled;
     return true;
   })
-  .map((item, i) => ({ ...item, no: String(i + 1).padStart(3, '0') }));
+  .map((item, i) => ({ ...item, no: String(i + 1).padStart(3, '0'), other: false }));
+
+export const heroNav = [
+  ...sectionRows,
+  {
+    href: routesConfig.guestbook,
+    no: i18n.sections.guestbook.no,
+    title: i18n.hero.otherVolume.title,
+    en: i18n.hero.otherVolume.en,
+    other: true,
+  },
+];
