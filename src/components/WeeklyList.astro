@@ -28,11 +28,11 @@ const { posts, currentPage, totalPages } = Astro.props;
         <EmptyState text={i18n.weekly.empty} />
       ) : (
         <>
-          <div class="border-b border-[var(--line)]">
+          <div class="border-t border-[var(--line)]">
             {posts.map((p, i) => (
               <a
                 href={`/weekly/${p.id}/`}
-                class="group grid items-center gap-x-8 gap-y-4 border-t border-[var(--line)] py-6 md:grid-cols-[300px_1fr] md:py-7"
+                class="group grid items-center gap-x-8 gap-y-4 border-b border-[var(--hair)] py-6 md:grid-cols-[300px_1fr] md:py-7"
                 {...umamiEvent('weekly-click', { id: p.id, surface: 'index' })}
               >
                 <figure class="contents">
@@ -56,7 +56,7 @@ const { posts, currentPage, totalPages } = Astro.props;
                     <h2 class="mt-2.5 text-[20px] font-semibold leading-[1.4] transition-colors group-hover:text-[var(--accent)]">
                       {p.data.title}
                     </h2>
-                    <p class="mt-2 text-[13.5px] leading-[1.8] text-[var(--soft)] line-clamp-3 md:line-clamp-2">{p.data.description}</p>
+                    <p class="mt-2 text-[13px] leading-[1.8] text-[var(--soft)] line-clamp-3 md:line-clamp-2">{p.data.description}</p>
                     {p.data.tags && p.data.tags.length > 0 && (
                       <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10.5px] tracking-[0.1em] text-[var(--faint)]">
                         {p.data.tags.map((t) => (
