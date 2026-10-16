@@ -45,10 +45,12 @@ const dateIso = m.date.replace(/\./g, '-');
     // 读它，多包一层就失效。sr-only 只做视觉隐藏，仍可 Tab 聚焦（焦点环画到可见的 label 上）。
     foldable && <input type="checkbox" id={`memo-fold-${m.uid}`} class="memo-fold-toggle sr-only" />
   }
-  {/* 卡片三带：头（置顶标记 + 编号 + 分类）/ 正文 / 底（日期）。编号替代原来的头像与昵称，分类胶囊靠右。 */}
+  {/* 卡片三带：头（编号 + 置顶标记 + 分类）/ 正文 / 底（日期）。编号替代原来的头像与昵称，分类胶囊靠右。 */}
   <header class="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-[15px] py-3 border-b border-[var(--hair)] font-mono text-[10.5px] tracking-[0.07em] text-[var(--faint)]">
+    <span class={`moment-no tracking-[0.13em] ${m.pinned ? 'font-normal text-[var(--faint)]' : 'font-semibold text-[var(--accent)]'}`}>{no}</span>
     {
-      // 置顶标记（AGENTS 10.5px 内容级元数据档；图形走 Icon 的内联线性 SVG）。
+      // 置顶标记排在编号右侧：编号是位置信息，先立牌位；置顶是对这条记录的状态标注，跟在它后面读作「这条置顶」。
+      // 图形走 Icon 的内联线性 SVG；字号随卡片头（AGENTS 10.5px 内容级元数据档）。
       // 同排不能出现两枚 accent：置顶标记拿 accent，编号退 faint（见下方 scoped 注释，AGENTS §1.1 单语义）。
       m.pinned && (
         <span class="memo-pin">
@@ -57,7 +59,6 @@ const dateIso = m.date.replace(/\./g, '-');
         </span>
       )
     }
-    <span class={`moment-no tracking-[0.13em] ${m.pinned ? 'font-normal text-[var(--faint)]' : 'font-semibold text-[var(--accent)]'}`}>{no}</span>
     {
       (m.tags ?? []).length > 0 && (
         // 胶囊：`px-2.5 py-0.5` + hair 描边 + soft 字，**不写字号**——继承卡片头的 10.5px
@@ -188,7 +189,10 @@ const dateIso = m.date.replace(/\./g, '-');
     font-weight: 600;
     letter-spacing: 0.13em;
   }
-  .memo-pin-icon {
+  /* Icon 是子组件：Astro 的 scope 属性不会落到它渲染的 <svg> 上（Icon.astro 只接 name / class,
+     不透传其余 props），普通 scoped 选择器因此永远命不中。这条尺寸必须走 :global——
+     否则 svg 只有 viewBox、没有固有尺寸，实测塌成 0×0，图钉根本不显示。 */
+  :global(.memo-pin-icon) {
     width: 12px;
     height: 12px;
   }
