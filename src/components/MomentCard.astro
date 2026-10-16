@@ -204,9 +204,20 @@ const dateIso = m.date.replace(/\./g, '-');
   .memo-content--collapsible {
     max-height: calc(var(--memo-fold-lines) * 1lh);
     overflow: hidden;
-    /* 底部三行淡出：纯 alpha 的功能层遮罩，不是装饰渐变（AGENTS §2.4 例外条）。
+    /* 淡出零点固定在裁剪边上方 1lh——这是修切口的关键，不是可调参数。
+       纯 CSS 做不到让切线对齐行盒：正文含不同字号的标题与 `> * + *` 外边距，累计高度
+       不是 1lh 的整数倍，切线必然从某个行盒中间穿过（实测线上卡片末行字形只剩 7px /
+       完整 13px）。零点提到切线上方一行，那一行就落进全透明区，切口随之消失；
+       代价是底部约一行不再显示内容。
+       斜坡长度由「露几行」派生（1/4）——不另立一个可配数字，改 maxLines 时占比不变。
+       纯 alpha 的功能层遮罩，不是装饰渐变（AGENTS §2.4 例外条）；
        currentColor 是正文色、alpha 恒 1，顺带避开颜色字面量。 */
-    mask-image: linear-gradient(to bottom, currentColor calc(100% - 3lh), transparent);
+    --memo-fold-fade: calc(var(--memo-fold-lines) * 1lh / 4);
+    mask-image: linear-gradient(
+      to bottom,
+      currentColor calc(100% - 1lh - var(--memo-fold-fade)),
+      transparent calc(100% - 1lh)
+    );
   }
   /* 展开态：撤裁剪、撤遮罩，overflow 一并放开（否则展开后仍会被横向裁掉） */
   .memo-fold-toggle:checked ~ .memo-body .memo-content--collapsible {

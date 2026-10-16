@@ -46,8 +46,9 @@ export const memosConfig: MemosConfig = {
     // 调大 = 单页更长、构建与首屏更重；调小 = 更早的记录不可见（页面本身不分页）。
     // 降级：不合法值（0/负数）会让列表为空，没有兼容处理，请写正整数。
     limit: 30,
-    // 长文折叠：预估行数超过 maxLines + 4（缓冲常量在 utils/memos.ts）的卡片收起——
-    //   正文裁剪到 maxLines 行、底部三行淡出、「展开更多」出现在封底条时间右侧。
+    // 长文折叠：预估行数超过 maxLines + 4（缓冲常量 FOLD_MARGIN_LINES 在 utils/memos.ts，
+    //   与淡出行数无关）的卡片收起——正文裁剪到 maxLines 行、底部淡出（斜坡由 maxLines
+    //   派生 1/4，零点固定在裁剪边上方 1lh 以藏住被横切的那一行）、「展开更多」出现在封底条时间右侧。
     // 纯 CSS 实现（MomentCard 的 sr-only checkbox + 兄弟选择器），**不截断正文**：
     //   全文始终在 DOM 里，折叠只是视觉裁剪，爬虫 / 页内查找 / JSON-LD 都拿到完整文本。
     // 联动面：① maxLines 由 /moments/ 页注入 --memo-fold-lines（CSS 单一事实源，组件不写兜底值）；
