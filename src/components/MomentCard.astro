@@ -31,8 +31,10 @@ const foldable = m.collapsible === true;
 const dateIso = m.date.replace(/\./g, '-');
 ---
 
+{/* 卡框走 --line（卡片面档：与首页 Highlights / RemoteBlog、影辑详情卡同一档）；
+    卡内的头 / 底分隔仍是 --hair 的行分隔——层级固定为「实线 = 边界 > 发丝线 = 行分隔」（AGENTS §1.1）。 */}
 <div
-  class="moment border border-[var(--hair)] bg-[var(--panel)] transition-colors hover:border-[var(--accent)]"
+  class="moment border border-[var(--line)] bg-[var(--panel)] transition-colors hover:border-[var(--accent)]"
   data-uid={m.uid}
   data-tags={JSON.stringify(m.tags ?? [])}
   data-time={m.createTime}

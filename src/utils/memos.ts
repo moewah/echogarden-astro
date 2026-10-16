@@ -7,7 +7,7 @@
 // 行为契约：API 参数（CEL filter）、响应字段映射、附件 URL 拼法、markdown 渲染。
 // 用户级配置（地址 / tag 白名单 / 凭据读取）见 @config/memos。
 
-import { Marked, lexer, type Tokens } from 'marked';
+import { Marked, type Tokens } from 'marked';
 import { toHtml } from 'hast-util-to-html';
 import { createCssVariablesTheme, createHighlighter, type BundledLanguage, type Highlighter } from 'shiki';
 import { externalLinksConfig, siteConfig } from '@config/index';
@@ -344,6 +344,15 @@ const CHARS_PER_LINE = 40;
 const IMAGE_LINES = 8;
 
 /**
+ * 折叠估算专用 lexer：只为 lexing（不渲染），选项必须与渲染器同档。
+ * 2026-10-16 修：此前用的是 marked 的裸 `lexer()`——它跑在默认实例上、没有 breaks，
+ * 而渲染走 `new Marked({ breaks: true })`。逐行写的 memo 于是在估算里退化成软换行，
+ * 估出的行数整体偏低、该折的不折。必须走 Marked 实例：裸 `lexer(src, opts)` 把 inline
+ * 分词器绑在默认实例的选项上，传进去的 breaks 不生效（实测不出 br）。
+ */
+const estimateLexer = new Marked({ breaks: true });
+
+/**
  * 目测行数：把渲染前的内容折算成「13.5px 正文行」，只用于决定这一条要不要折叠。
  * 用与渲染同一个 lexer 的顶层 token：代码块取真实换行数，段落/标题/列表按字符数折算，
  * 正文内联图按 IMAGE_LINES 记——不追像素级拟合，误差由 FOLD_MARGIN_LINES 的缓冲吸收。
@@ -352,7 +361,7 @@ const IMAGE_LINES = 8;
  */
 function estimateMemoLines(md: string): number {
   let lines = 0;
-  for (const token of lexer(md)) {
+  for (const token of estimateLexer.lexer(md)) {
     switch (token.type) {
       case 'code':
         lines += token.text.split('\n').length;
