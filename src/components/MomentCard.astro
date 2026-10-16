@@ -26,6 +26,8 @@ const no = idx !== undefined ? String(idx + 1).padStart(3, '0') : '';
 // 长文折叠：由 utils/memos 按 memosConfig.display.fold 在构建期判定（预估行数超阈值）。
 // 这里只管渲染——折叠逻辑全部是 CSS（见下方 <style> 与封底条 label）。
 const foldable = m.collapsible === true;
+// 分类标签：封底条的内容源，也是「要不要渲染封底条」的判据（见下方封底条注释）。
+const tags = m.tags ?? [];
 // 卡片日期就是日历索引的键：取展示日期本身（本地时区），不直接用 createTime——
 // createTime 是 UTC，跨零点时切出来的日子会比卡片上印的日期差一天。
 const dateIso = m.date.replace(/\./g, '-');
@@ -45,7 +47,7 @@ const dateIso = m.date.replace(/\./g, '-');
     // 读它，多包一层就失效。sr-only 只做视觉隐藏，仍可 Tab 聚焦（焦点环画到可见的 label 上）。
     foldable && <input type="checkbox" id={`memo-fold-${m.uid}`} class="memo-fold-toggle sr-only" />
   }
-  {/* 卡片三带：头（编号 + 置顶标记 + 分类）/ 正文 / 底（日期）。编号替代原来的头像与昵称，分类胶囊靠右。 */}
+  {/* 卡片三带：头（编号 + 置顶标记 + 日期）/ 正文 / 底（分类胶囊）。编号替代原来的头像与昵称。 */}
   <header class="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-[15px] py-3 border-b border-[var(--hair)] font-mono text-[10.5px] tracking-[0.07em] text-[var(--faint)]">
     <span class={`moment-no tracking-[0.13em] ${m.pinned ? 'font-normal text-[var(--faint)]' : 'font-semibold text-[var(--accent)]'}`}>{no}</span>
     {
@@ -59,19 +61,8 @@ const dateIso = m.date.replace(/\./g, '-');
         </span>
       )
     }
-    {
-      (m.tags ?? []).length > 0 && (
-        // 胶囊：`px-2.5 py-0.5` + hair 描边 + soft 字，**不写字号**——继承卡片头的 10.5px
-        // （与 .moment-no 同一机制：卡片头上的元数据全跟着这行 header 走，只有这枚曾经自己钉了一档）。
-        // 2026-10-16 由 11.5px 降档（作者定）：卡片头上的标记随卡片头，与登记卡戳记 2026-10-13 的降档同一判断。
-        // 影辑详情页 `dl` 里那枚同款胶囊也不写字号、继承 `dl` 的 11.5px：两处不是“同款漂了”，是容器不同。
-        <span class="ml-auto flex flex-wrap justify-end gap-1.5">
-          {(m.tags ?? []).map((t) => (
-            <span class="whitespace-nowrap rounded-full border border-[var(--hair)] px-2.5 py-0.5 tracking-[0.04em] text-[var(--soft)]">{t}</span>
-          ))}
-        </span>
-      )
-    }
+    {/* 日期占头部右端：ml-auto 把它钉到卡片头对侧，「编号 + 置顶标记 + 日期」同为这条记录的元数据。 */}
+    <time class="ml-auto" datetime={dateIso}>{m.date}</time>
   </header>
 
   {/* 正文区整块负责内衬：正文 / 图墙 / 附件同在一个内容块里，
@@ -149,23 +140,42 @@ const dateIso = m.date.replace(/\./g, '-');
 
   </div>
 
-  {/* 封底条只留日期（折叠按钮在它的右端）；内衬与卡片头同档，颜色使用 faint，保持头重尾轻。 */}
-  <div class="memo-foot flex items-center gap-x-2.5 px-[15px] py-3 border-t border-[var(--hair)] font-mono text-[10.5px] tracking-[0.07em] text-[var(--faint)]">
-    <time datetime={dateIso}>{m.date}</time>
-    {
-      foldable && (
-        // 「展开更多 / 收起内容」是同一个 label 的两副文案，随勾选状态互换（CSS 换字，无 JS）。
-        // ms-auto：与头行的「计数 ↔ 刷新」同构，把控件钉在封底条右端。
-        // 方向符号用 ↓ / ↑（U+2193 / U+2191）：IBM Plex Mono 自带字形、0.600em，与 mono 文字同源同宽。
-        // 别换成 ▾ ▸（两套 webfont 都无字形，会落到系统字体，macOS / Windows / Linux 三种墨迹）
-        // 或 ▼ ▲（只有 Noto Sans SC 有，1.000em 全宽）。实测见 ROADMAP 长文折叠条目。
-        <label for={`memo-fold-${m.uid}`} class="memo-fold-btn ms-auto">
-          <span class="memo-fold-more">↓ {i18n.moments.foldMore}</span>
-          <span class="memo-fold-less">↑ {i18n.moments.foldLess}</span>
-        </label>
-      )
-    }
-  </div>
+  {
+    // 封底条只在有内容时渲染。它放分类胶囊（折叠按钮在右端），空的时候连容器都不该存在——
+    // 边线与内衬是容器的属性，一条没有内容的 bar 在版面上读作渲染错误而不是留白。
+    // 当前走不到这一步：动态页只渲染带白名单标签（memosConfig.tags）的 memo，每张卡必有标签。
+    // 保留这一层是防御——将来放开白名单、或某条 memo 掉了标签，也不会露出一条空框。
+    (tags.length > 0 || foldable) && (
+      <div class="memo-foot flex flex-wrap items-center gap-x-2.5 gap-y-2 px-[15px] py-3 border-t border-[var(--hair)] font-mono text-[10.5px] tracking-[0.07em] text-[var(--faint)]">
+        {
+          tags.length > 0 && (
+            // 胶囊：`px-2.5 py-0.5` + hair 描边 + soft 字，**不写字号**——继承封底条的 10.5px
+            // （与 .moment-no 同一机制：所在的元数据带是多少就是多少，只有这枚曾经自己钉了一档）。
+            // 2026-10-16 由 11.5px 降档（作者定）：卡片上的标记随所在那一带，与登记卡戳记 2026-10-13 的降档同一判断。
+            // 影辑详情页 `dl` 里那枚同款胶囊也不写字号、继承 `dl` 的 11.5px：两处不是“同款漂了”，是容器不同。
+            <span class="flex flex-wrap gap-1.5">
+              {tags.map((t) => (
+                <span class="whitespace-nowrap rounded-full border border-[var(--hair)] px-2.5 py-0.5 tracking-[0.04em] text-[var(--soft)]">{t}</span>
+              ))}
+            </span>
+          )
+        }
+        {
+          foldable && (
+            // 「展开更多 / 收起内容」是同一个 label 的两副文案，随勾选状态互换（CSS 换字，无 JS）。
+            // ms-auto：与头行的「计数 ↔ 刷新」同构，把控件钉在封底条右端。
+            // 方向符号用 ↓ / ↑（U+2193 / U+2191）：IBM Plex Mono 自带字形、0.600em，与 mono 文字同源同宽。
+            // 别换成 ▾ ▸（两套 webfont 都无字形，会落到系统字体，macOS / Windows / Linux 三种墨迹）
+            // 或 ▼ ▲（只有 Noto Sans SC 有，1.000em 全宽）。实测见 ROADMAP 长文折叠条目。
+            <label for={`memo-fold-${m.uid}`} class="memo-fold-btn ms-auto">
+              <span class="memo-fold-more">↓ {i18n.moments.foldMore}</span>
+              <span class="memo-fold-less">↑ {i18n.moments.foldLess}</span>
+            </label>
+          )
+        }
+      </div>
+    )
+  }
 </div>
 
 <style>
