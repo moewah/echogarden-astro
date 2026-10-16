@@ -60,13 +60,13 @@ const dateIso = m.date.replace(/\./g, '-');
     <span class={`moment-no tracking-[0.13em] ${m.pinned ? 'font-normal text-[var(--faint)]' : 'font-semibold text-[var(--accent)]'}`}>{no}</span>
     {
       (m.tags ?? []).length > 0 && (
-        // 胶囊：`px-2.5 py-0.5` + accent 描边，**不写字号**——继承卡片头的 10.5px
+        // 胶囊：`px-2.5 py-0.5` + hair 描边 + soft 字，**不写字号**——继承卡片头的 10.5px
         // （与 .moment-no 同一机制：卡片头上的元数据全跟着这行 header 走，只有这枚曾经自己钉了一档）。
         // 2026-10-16 由 11.5px 降档（作者定）：卡片头上的标记随卡片头，与登记卡戳记 2026-10-13 的降档同一判断。
         // 影辑详情页 `dl` 里那枚同款胶囊也不写字号、继承 `dl` 的 11.5px：两处不是“同款漂了”，是容器不同。
         <span class="ml-auto flex flex-wrap justify-end gap-1.5">
           {(m.tags ?? []).map((t) => (
-            <span class="whitespace-nowrap rounded-full border border-[var(--accent)] px-2.5 py-0.5 tracking-[0.04em] text-[var(--accent)]">{t}</span>
+            <span class="whitespace-nowrap rounded-full border border-[var(--hair)] px-2.5 py-0.5 tracking-[0.04em] text-[var(--soft)]">{t}</span>
           ))}
         </span>
       )

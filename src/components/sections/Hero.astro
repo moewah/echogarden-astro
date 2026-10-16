@@ -56,7 +56,7 @@ const updatedAt = (() => {
               {siteConfig.site.tagline}
             </p>
             <p class="mt-6 inline-block font-mono text-xs tracking-[0.12em] border border-[var(--line)] bg-[var(--panel)] px-4 py-2">
-              <span class="text-[var(--accent)]">§ </span>{siteConfig.site.slogan}
+              <span class="text-[var(--faint)]">§ </span>{siteConfig.site.slogan}
             </p>
           </div>
 
@@ -74,7 +74,7 @@ const updatedAt = (() => {
             <dl>
               <div class="grid grid-cols-[110px_1fr] gap-3 items-baseline py-2 border-b border-dashed border-[var(--hair)] font-mono text-[11.5px] tracking-[0.06em]">
                 <dt class="text-[var(--faint)]">{i18n.hero.status}</dt>
-                <dd class="text-[var(--accent)] font-medium">{i18n.hero.statusValue}</dd>
+                <dd class="text-[var(--soft)] font-medium"><span class="text-[var(--accent)]" aria-hidden="true">{i18n.hero.statusDot}</span> {i18n.hero.statusValue}</dd>
               </div>
               <div class="grid grid-cols-[110px_1fr] gap-3 items-baseline py-2 border-b border-dashed border-[var(--hair)] font-mono text-[11.5px] tracking-[0.06em]">
                 <dt class="text-[var(--faint)]">{i18n.hero.site}</dt>
