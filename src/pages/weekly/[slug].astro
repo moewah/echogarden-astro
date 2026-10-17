@@ -391,7 +391,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
           <div class="weekly-comments detail-appendix mx-auto mt-[clamp(56px,8vh,90px)] max-w-[680px]">
             <SecHead no="CORR" title={i18n.weekly.comments} en={i18n.weekly.commentsEn} />
             <div class="border border-[var(--line)] bg-[var(--panel)]">
-              <div class="p-4 md:p-6">
+              <div class="px-5 py-6">
                 {artalkVersionStatus === 'ready' ? (
                   <Comments />
                 ) : (
@@ -405,7 +405,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
                   </p>
                 )}
               </div>
-              <div class="border-t border-[var(--line)] px-6 py-3 font-mono text-[10px] tracking-[0.16em] text-[var(--faint)]">
+              <div class="px-5 py-3 border-t border-[var(--line)] font-mono text-[10px] tracking-[0.16em] text-[var(--faint)]">
                 {i18n.guestbook.artalk}
               </div>
             </div>
