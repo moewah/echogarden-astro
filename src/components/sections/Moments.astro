@@ -321,17 +321,15 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
   .memo-tag-ledger.is-overflow .memo-tag-hint {
     display: block;
   }
-  /* 滚到底：撤掉淡出与提示行——「下面还有」这句话在到底之后就不成立了
-     （留着会与已经见底的列表自相矛盾）。滚回上一点就自动恢复，是活的状态、不是一次性开关。 */
+  /* 滚到底只撤淡出：淡出是「下面还有」的告示，到底就没意义了。
+     提示行不参与滚动状态——它在设计稿（proposal-a-console）里是静态标注，
+     常量在，也就不存在「隐藏 → 高度变化 → 下方模块跳动」这条链。 */
   .memo-tag-ledger.is-at-end .memo-tag-scroll {
     mask-image: none;
   }
-  .memo-tag-ledger.is-at-end .memo-tag-hint {
-    display: none;
-  }
   /* 索引行：一行「标签 + 条数」，两侧对齐便于竖着扫条数；行分隔用发丝线。
-     选中态走左侧 2px 竖线而不是底色——底色会把这行读成一个按钮，
-     竖线读作「指到这一条」，也与卡片头的编号同属「指认」语义。 */
+     选中态走左侧 2px 竖标而不是底色——底色会把这行读成一个按钮，
+     竖标读作「指到这一条」，也与卡片头的编号同属「指认」语义。 */
   .memo-tag-scroll .memo-filter-btn {
     display: flex;
     justify-content: space-between;
@@ -343,21 +341,37 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
     padding: 7px 12px 7px 8px;
     border: 0;
     border-bottom: 1px solid var(--hair);
+    /* 左边框 2px 恒透明：只为竖标占位，让所有行（选中与否）文字起点一致 */
     border-left: 2px solid transparent;
     background: transparent;
     color: var(--soft);
     text-align: left;
     font: 11.5px var(--font-mono);
     letter-spacing: 0.06em;
+    /* 竖标用绝对定位画在左边框内侧，故行需要定位上下文 */
+    position: relative;
     cursor: pointer;
-    transition: color 0.2s, border-color 0.2s;
+    transition: color 0.2s;
   }
   .memo-tag-scroll .memo-filter-btn:hover {
     color: var(--accent);
   }
+  /* 选中 = accent 字 + 600 字重 + 左侧短竖标（两者叠加，悬停只到 accent 400，仍可分辨） */
   .memo-tag-scroll .memo-filter-btn[aria-pressed='true'] {
     color: var(--accent);
-    border-left-color: var(--accent);
+    font-weight: 600;
+  }
+  /* 竖标 2px × 11px，垂直居中在文字行：不让它长满 33px 行高——长满会顶到台头实线，
+     读成实线崩出来的一根刺。left:0 落在 2px 透明边框内侧，不吃布局、不推文字。 */
+  .memo-tag-scroll .memo-filter-btn[aria-pressed='true']::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 2px;
+    height: 11px;
+    background: var(--accent);
+    transform: translateY(-50%);
   }
   .memo-tag-scroll .memo-filter-btn[aria-pressed='true'] small {
     color: var(--accent);
@@ -903,7 +917,7 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
 
   // 轮播滚动态（scroll 不冒泡，capture 捕获）
   document.addEventListener('scroll', (e) => {
-    // 标签台账滚到底：撤掉「下面还有」的淡出与提示（判定留 2px 容差——
+    // 标签台账滚到底：只撤「下面还有」的淡出，提示行常驻（判定留 2px 容差——
     // 高 DPI 与缩放下的 scrollTop 是小数，严格相等会漏判）
     const box = e.target instanceof Element ? e.target.closest<HTMLElement>('.memo-tag-scroll') : null;
     if (box && tagLedger) {
