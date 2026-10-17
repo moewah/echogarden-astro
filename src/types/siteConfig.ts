@@ -91,14 +91,11 @@ export interface Wechat {
   note?: string;
 }
 
-export interface Fonts {
-  // 字体加载模式：
-  // - 'default': Google Fonts 官方源 + 默认字体
-  // - 'mirror':  自定义镜像源 + 默认字体
-  // - 'off':     不加载 Google Fonts，使用系统字体栈
-  mode: 'default' | 'mirror' | 'off';
-  // Google Fonts 镜像源，mode='mirror' 时生效
-  mirror: string;
+/** 构建时图片压缩 */
+export interface Images {
+  enabled: boolean;
+  format: 'avif' | 'webp';
+  quality: number;
 }
 
 export interface SiteConfig {
@@ -109,5 +106,4 @@ export interface SiteConfig {
   background: Background;
   images: Images;
   wechat: Wechat;
-  fonts: Fonts;
 }

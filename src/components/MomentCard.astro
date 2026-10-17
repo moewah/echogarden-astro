@@ -165,8 +165,9 @@ const dateIso = m.date.replace(/\./g, '-');
             // 「展开更多 / 收起内容」是同一个 label 的两副文案，随勾选状态互换（CSS 换字，无 JS）。
             // ms-auto：与头行的「计数 ↔ 刷新」同构，把控件钉在封底条右端。
             // 方向符号用 ↓ / ↑（U+2193 / U+2191）：IBM Plex Mono 自带字形、0.600em，与 mono 文字同源同宽。
-            // 别换成 ▾ ▸（两套 webfont 都无字形，会落到系统字体，macOS / Windows / Linux 三种墨迹）
-            // 或 ▼ ▲（只有 Noto Sans SC 有，1.000em 全宽）。实测见 ROADMAP 长文折叠条目。
+            // 自托管拆 Latin1 + Pi 两片后 U+2190–2199 整段可达（← → ↗ ↩ ↔ ✓ 已实测命中），换符号的选择面比过去宽。
+            // 别换成 ▾ ▸（U+25BE / U+25B8）或 ▼ ▲（U+25BC / U+25B2）：四个码位在两个子集里都没有字形，
+            // 只会落到系统 CJK 字体、1.000em 全宽，macOS / Windows / Linux 三种墨迹。实测已复核。
             <label for={`memo-fold-${m.uid}`} class="memo-fold-btn ms-auto">
               <span class="memo-fold-more">↓ {i18n.moments.foldMore}</span>
               <span class="memo-fold-less">↑ {i18n.moments.foldLess}</span>

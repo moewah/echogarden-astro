@@ -5,6 +5,42 @@
   --font-mono: var(--site-font-mono);
 }
 
+/* ── 自托管字体（唯一事实）：全部由 public/fonts/ 提供，全站零外部字体请求 ──
+   字重声明集合 = 站内实际可达集合（AGENTS 1.2）：sans 300/400/500/600、mono 400/500/600。
+
+   IBM Plex Mono 拆 Latin1 + Pi 两片是有意的：Pi 覆盖 U+2190–2199，是 ↗ → ← ↑ ↓ ✓ 的来源。
+   旧方案走 Google 的 latin 子集，该子集只放行 U+2191/U+2193，作者当年只能退而用 ↑ / ↓
+   （见 MomentCard 注释），此拆法解除那条约束。 */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('/fonts/plus-jakarta-sans-var-latin.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/ibm-plex-mono-var-latin.woff2') format('woff2');
+  font-weight: 100 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014,
+    U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122, U+2212,
+    U+FB01-FB02;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/ibm-plex-mono-var-pi.woff2') format('woff2');
+  font-weight: 100 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+03C0, U+0E3F, U+2000-200D, U+2010-2012, U+2015, U+2028-2029, U+202F, U+2032-2033,
+    U+203E, U+205F, U+2070, U+2074-2079, U+2080-2089, U+2113, U+2116, U+2126, U+212E, U+2150-2151,
+    U+2153-215E, U+2190-2199, U+21A9-21AA, U+21B0-21B3, U+21B6-21B7, U+21BA-21BB, U+21C4, U+21C6, U+2202,
+    U+2206, U+220F, U+2211, U+2215, U+2219-221A, U+221E, U+222B, U+2236, U+2248, U+2260, U+2264-2265,
+    U+2400-2421, U+2500-259F, U+25CA, U+2713, U+274C, U+2B0E-2B11, U+3000, U+FEFF, U+FFFD;
+}
+
 :root {
   --bg: #efefeb;
   --panel: #f9f9f6;
@@ -89,10 +125,10 @@ body::after {
     color: #fff;
   }
 
-  /* 强调字重显式声明：UA 默认的 relative 关键字 bolder 会把 600 提到 700，
-     而 700 未在字体链接中声明，浏览器再按「先向上、找不到向下」的匹配规则跳到
-     Mulish 800 / Noto Sans SC 700——同一行中英混排会出现两种重量。
-     显式钉住 600，声明与设计系统一致，也让字体链接里的 900/700 真正不可达。 */
+  /* 强调字重显式声明：UA 默认的 relative 关键字 bolder 在 400 上下文里取 700，
+     而设计系统的强调档是 600（AGENTS 1.2）。自托管拉丁（Plus Jakarta Sans 200–800）自带 700，
+     不钉住就会出现同一行中英混排两种重量。
+     显式钉 600，声明集合 = 可达集合。 */
   strong,
   b {
     font-weight: 600;
@@ -297,7 +333,7 @@ img.is-broken {
 }
 /* 正文引用：周刊 / 影辑正文 / 动态共用；影辑正文末尾的日期与地点也沿用引用标记。
    识别靠 2px accent 左边线 + soft 色，不加斜体（2026-10-12 取消）——
-   字族只声明了 wght 轴（Mulish / Noto Sans SC / IBM Plex Mono 都没有 ital），
+   两款自托管字体都没有 ital 轴（Plus Jakarta Sans 与 IBM Plex Mono 只有 wght），
    斜体全靠浏览器合成倾斜：中文是伪斜体，等宽代码更是等宽 + 倾斜双重降可读性。
    取消后「引用里的等宽内容不倾斜」那条反制规则一并删掉：没有斜体可反制，留着是空壳。 */
 :is(.markdown-body, .album-body) blockquote {

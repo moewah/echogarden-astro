@@ -61,36 +61,17 @@ const ogImg = image ?? new URL(siteConfig.site.ogImage, siteConfig.site.url).toS
 const faviconSrc = siteConfig.profile.avatar;
 const faviconType = `image/${siteConfig.profile.avatar.split('.').pop() ?? 'webp'}`;
 
-// 字体配置：三种模式可选。
-// - 'default': Google Fonts 官方源 + 默认字体
-// - 'mirror':  自定义镜像源 + 默认字体
-// - 'off':     不加载 Google Fonts，使用系统字体栈
-const { fonts } = siteConfig;
-// 字重集合 = 站内实际可达的字重（AGENTS 1.2：sans 300/400/500/600、mono 400/500/600）。
-// sans 的 500 用于 mono 语境中的中文回退（顶栏导航、Hero 元数据 dd）；
-// Mulish 800 与 Noto Sans SC 700 在 strong/b 显式声明 600 后已不可达，不再声明。
-const FONT_FAMILIES = [
-  'Mulish:wght@300;400;600',
-  'Noto+Sans+SC:wght@300;400;500;600',
-  'IBM+Plex+Mono:wght@400;500;600',
-];
-const googleFontsOrigin = fonts.mode === 'mirror' ? fonts.mirror : 'https://fonts.googleapis.com';
-const gstaticOrigin =
-  fonts.mode === 'default'
-    ? 'https://fonts.gstatic.com'
-    : fonts.mirror.replace('googleapis', 'gstatic').replace(/\/$/, '');
-const googleFontsUrl =
-  fonts.mode === 'off'
-    ? null
-    : `${googleFontsOrigin.replace(/\/$/, '')}/css2?family=${FONT_FAMILIES.join('&family=')}&display=swap`;
-const fontSansStack =
-  fonts.mode === 'off'
-    ? `system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif`
-    : `'Mulish', 'Noto Sans SC', system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif`;
-const fontMonoStack =
-  fonts.mode === 'off'
-    ? `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'PingFang SC', 'Microsoft YaHei', monospace`
-    : `'IBM Plex Mono', 'Noto Sans SC', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'PingFang SC', 'Microsoft YaHei', monospace`;
+// ── 字体栈（自托管拉丁 + 系统 CJK，全站零外部字体请求）──
+//
+// 顺序要点：自托管拉丁必须排在 system-ui 之前，拉丁才归 webfont；system-ui 在 macOS / Windows
+// 解析为 SF / Segoe UI，两者都不含汉字，所以汉字会穿透到紧随其后的中文字体。
+// 'Hiragino Sans GB' 排在 'PingFang SC' 之前：macOS 上它笔画更细、字怀更开，小字号更锐
+// （作者实机确认）。它只有 W3/W6 两个字重—— 300/400/500 会塌为 W3、600 走 W6；
+// iOS 未预装它（属可下载档），会静默降级到紧随其后的 PingFang SC。
+const fontSansStack = `'Plus Jakarta Sans', system-ui, 'Hiragino Sans GB', 'PingFang SC', 'Microsoft YaHei', sans-serif`;
+const fontMonoStack = `'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Hiragino Sans GB', 'PingFang SC', 'Microsoft YaHei', monospace`;
+// 拉丁只有一份，直接预热。
+const latinPreload = '/fonts/plus-jakarta-sans-var-latin.woff2';
 
 // 站点级结构化数据：WebSite + Person + WebPage
 // URL 统一带尾斜杠，避免 WebSite.url / WebPage.url 不一致
@@ -226,16 +207,11 @@ const jsonLd = {
       )
     }
     <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-    {
-      googleFontsUrl && (
-        <>
-          <link rel="preconnect" href={googleFontsOrigin} />
-          <link rel="preconnect" href={gstaticOrigin} crossorigin />
-          <link href={googleFontsUrl} rel="stylesheet" />
-        </>
-      )
-    }
-    <style is:inline set:html={`\n      :root {\n        --site-font-sans: ${fontSansStack};\n        --site-font-mono: ${fontMonoStack};\n      }\n    `} />
+    <link rel="preload" href={latinPreload} as="font" type="font/woff2" crossorigin />
+    <style
+      is:inline
+      set:html={`\n      :root {\n        --site-font-sans: ${fontSansStack};\n        --site-font-mono: ${fontMonoStack};\n      }\n    `}
+    />
     <script is:inline>
       (function () {
         var saved = localStorage.getItem('mh-theme');
