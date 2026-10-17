@@ -185,7 +185,7 @@ export const zh = {
   moments: {
     records: 'RECORDS',
     // 记录栏头行的第二个数字后的单位（头行是「30 RECORDS · 4 TAGS」）；
-    // 与 railTags（索引栏标题「INDEX / 标签索引」）不是同一个东西，别合并
+    // 与 railTagsZh（索引栏台头的中文半边「标签索引」）不是同一个东西，别合并
     tags: 'TAGS',
     lastSynced: 'LAST SYNCED',
     all: '全部',
@@ -196,11 +196,16 @@ export const zh = {
     // 置顶卡片头部的字段标记（mono 10.5px 内容级元数据档，图形是 Icon 集的 pin）。
     // 跟着记录栏其余元数据走英文大写；排序口径见 utils/memos 的 selectDisplaySet。
     pinned: 'PINNED',
-    // 索引栏（左侧）：三段标题——英文部分是档案器件词，翻译时保留；
-    // 标题取「英文 / 中文」同构（对齐 CALENDAR / 日期索引），不写成 INDEX / TAGS
-    railTags: 'INDEX / 标签索引',
-    railCalendar: 'CALENDAR / 日期索引',
+    // 索引栏（左侧）：三段共用一套台头——器件词（英文）与中文半边分列两档，
+    // 由模板拆开渲染（英文 ink、中文 faint），所以这里拆成两个 key。
+    // 器件词是档案术语，翻译时保留；COLLECTION 是唯一没有中文半边的那段。
+    railTagsEn: 'INDEX',
+    railTagsZh: '标签索引',
+    railCalendarEn: 'CALENDAR',
+    railCalendarZh: '日期索引',
     railCollection: 'COLLECTION',
+    // 标签索引的溢出提示：标签多于 8 行时出现在滚动盒下方；↕ 符号在模板里，不属于文案
+    tagScrollHint: '滚动查看全部标签',
     tagsLabel: '按标签筛选',
     publicRecords: '公开记录',
     // 索引栏 COLLECTION 段的说明句：只能写「规则」，不能写「状态」——
@@ -217,6 +222,8 @@ export const zh = {
     calendarWeekdays: ['一', '二', '三', '四', '五', '六', '日'],
     calendarNone: '无动态',
     calendarRecords: '{n} 条动态',
+    // 日期索引：跨年翻阅后出现的一键归位按钮；↺ 符号在模板里，不属于文案
+    calendarLatest: '回到最新月',
     // 长文折叠：同一个按钮的两副文案，随勾选状态互换（CSS 换字，无 JS）。
     // 两副都是 4 字：宽度相等，切换时标签不跳。方向符号在模板里（↓ / ↑），不属于文案。
     foldMore: '展开更多',

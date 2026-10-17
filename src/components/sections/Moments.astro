@@ -109,27 +109,52 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
       ) : (
         <div class="memo-archive reveal">
           <aside class="memo-rail">
-            <section class="memo-rail-section">
-              <h2 class="memo-rail-title">{i18n.moments.railTags}</h2>
-              <div class="memo-rail-list" role="group" aria-label={i18n.moments.tagsLabel}>
-                <button type="button" class="memo-filter-btn" data-tag="" aria-pressed="true">
-                  {i18n.moments.all} <small data-count="all">{pad2(totalCount)}</small>
-                </button>
-                {tagCounts.map((item) => (
-                  <button type="button" class="memo-filter-btn" data-tag={item.tag} aria-pressed="false">
-                    {item.tag} <small data-count={item.tag}>{pad2(item.count)}</small>
+            <section class="memo-rail-section memo-rail-section--tags">
+              {/* 台头：三段共用一套——器件词在左、计数钉右端，实线收口。
+                  实线在本项目专给「板块边界与表头」这一档（发丝线只做行分隔），索引台的头就是表头。 */}
+              <div class="memo-rail-head">
+                <h2 class="memo-rail-title">
+                  {i18n.moments.railTagsEn} <em>/ {i18n.moments.railTagsZh}</em>
+                </h2>
+                <span class="memo-rail-meta"><span data-tag-meta>{pad2(tagCount)}</span> {i18n.moments.tags}</span>
+              </div>
+              {/* 标签台账：行式列表（发丝线行分隔）+ 超 8 行收进滚动盒。
+                  溢出只有运行时才知道（scrollHeight），所以判定在脚本里——命中才挂 is-overflow，
+                  底沿淡出与提示行都由这一个类名驱动，没溢出时连提示都不该存在。 */}
+              <div class="memo-tag-ledger" id="memo-tag-ledger">
+                <div class="memo-tag-scroll" role="group" aria-label={i18n.moments.tagsLabel}>
+                  <button type="button" class="memo-filter-btn" data-tag="" aria-pressed="true">
+                    {i18n.moments.all} <small data-count="all">{pad2(totalCount)}</small>
                   </button>
-                ))}
+                  {tagCounts.map((item) => (
+                    <button type="button" class="memo-filter-btn" data-tag={item.tag} aria-pressed="false">
+                      {item.tag} <small data-count={item.tag}>{pad2(item.count)}</small>
+                    </button>
+                  ))}
+                </div>
+                <p class="memo-tag-hint">↕ {i18n.moments.tagScrollHint}</p>
               </div>
             </section>
 
             <section class="memo-rail-section">
-              <h2 class="memo-rail-title">{i18n.moments.railCalendar}</h2>
+              <div class="memo-rail-head">
+                <h2 class="memo-rail-title">
+                  {i18n.moments.railCalendarEn} <em>/ {i18n.moments.railCalendarZh}</em>
+                </h2>
+              </div>
+              {/* 年与月分两档：年份答的是「现在翻到哪一段历史」，月份只是它的刻度。
+                  跨年翻阅后年份要跟着换，不能再和月份挤在同一串 mono 小字里。 */}
               <div class="memo-cal-nav">
                 <button class="memo-cal-step" id="memo-cal-prev" type="button" aria-label={i18n.moments.calendarPrev}>‹</button>
-                <time class="memo-cal-month" id="memo-cal-month"></time>
+                <div class="memo-cal-ym">
+                  <span class="memo-cal-year" id="memo-cal-year"></span>
+                  <time class="memo-cal-month" id="memo-cal-month"></time>
+                </div>
                 <button class="memo-cal-step" id="memo-cal-next" type="button" aria-label={i18n.moments.calendarNext}>›</button>
               </div>
+              {/* 一键归位：只在离开最新月时出现（脚本控 hidden）。它是一次性动作、不是筛选态——
+                  回到最新月后继续占位会读成一个常驻控件。 */}
+              <button class="memo-cal-latest" id="memo-cal-latest" type="button" hidden>↺ {i18n.moments.calendarLatest}</button>
               <div class="memo-cal-weekdays" aria-hidden="true">
                 {i18n.moments.calendarWeekdays.map((weekday) => <span>{weekday}</span>)}
               </div>
@@ -139,7 +164,9 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
             </section>
 
             <section class="memo-rail-section">
-              <h2 class="memo-rail-title">{i18n.moments.railCollection}</h2>
+              <div class="memo-rail-head">
+                <h2 class="memo-rail-title">{i18n.moments.railCollection}</h2>
+              </div>
               <div class="memo-rail-count">
                 <strong data-count-total>{totalCount}</strong>
                 <span>{i18n.moments.publicRecords}</span>
@@ -222,46 +249,120 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
     position: sticky;
     top: 96px;
   }
+  /* 段：不再各画一根收尾发丝线——段与段的分隔交给台头的实线上沿与段间距。
+     三根散落的短线曾把索引栏切成三个互不相干的块。
+     段间距 32px 必须大于行节奏（行周期 31px = 行内边距 7+7 + 文字行盒 16 + 行线 1）——
+     否则段边界与一条行分隔线读起来同级，两段就粘成一块（2026-10-17 由 26px 上调）。 */
   .memo-rail-section {
-    margin: 0 0 20px;
-    padding: 0 0 19px;
-    border-bottom: 1px solid var(--hair);
+    margin: 0 0 32px;
+    padding: 0;
   }
-  /* 末段（COLLECTION）不带收尾线：它是索引栏的最后一块，下方没有下一段需要分隔 */
+  /* 末段（COLLECTION）没有下方留白：它是索引栏的最后一块 */
   .memo-rail-section:last-child {
     margin-bottom: 0;
-    padding-bottom: 0;
-    border-bottom: 0;
+  }
+  /* 台头：标题在左、计数钉右端，两端各一个落点；实线收口（表头档）。
+     器件词与中文半边分两档——英文是索引台的器件名（ink），中文是它的注（faint）。
+     已知不修：纯英文标题（COLLECTION）行盒比中英混排短 1px（中文走回退字体、度量高一档），
+     三列并排时它的实线高 1px——作者定，2026-10-17。 */
+  .memo-rail-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
   }
   .memo-rail-title {
-    margin: 0 0 12px;
-    color: var(--faint);
-    font: 10.5px var(--font-mono);
+    margin: 0;
+    color: var(--ink);
+    font: 500 10.5px var(--font-mono);
     letter-spacing: 0.16em;
   }
-  .memo-rail-list {
-    display: grid;
-    gap: 7px;
+  .memo-rail-title em {
+    font-style: normal;
+    font-weight: 400;
+    color: var(--faint);
   }
-  /* 索引行：一行「标签 + 条数」，两侧对齐便于竖着扫条数 */
-  .memo-rail-list .memo-filter-btn {
+  .memo-rail-meta {
+    color: var(--faint);
+    font: 10.5px var(--font-mono);
+    letter-spacing: 0.1em;
+  }
+  /* 台头计数与台账条数同一条竖轴：一起左移 12px 给滚动条让位。
+     只挪行里的条数，条数列就会比表头缩进 12px，右端读着没对齐；
+     实线不受影响——台头实线画在 border box 上，仍贯通到栏右缘。 */
+  .memo-rail-section--tags .memo-rail-meta {
+    padding-right: 12px;
+  }
+  /* ===== 标签台账：超 8 行收进滚动盒（33px = 一行高）===== */
+  .memo-tag-ledger {
+    position: relative;
+  }
+  .memo-tag-scroll {
+    max-height: calc(8 * 33px);
+    overflow-y: auto;
+    /* 细滚动条 + 低对比度，与设计稿一致（不隐藏：它是「这里可以滚」的常规线索） */
+    scrollbar-width: thin;
+    scrollbar-color: var(--hair) transparent;
+  }
+  /* 溢出淡出：与长文折叠同款的纯 alpha 功能层遮挡（只提示「下面还有」，
+     不是装饰色带）；命中溢出才由脚本挂上 is-overflow，没溢出就不该有淡出。 */
+  .memo-tag-ledger.is-overflow .memo-tag-scroll {
+    mask-image: linear-gradient(to bottom, currentColor calc(100% - 26px), transparent 100%);
+  }
+  .memo-tag-hint {
+    display: none;
+    margin: 7px 0 0;
+    color: var(--faint);
+    font: 10.5px var(--font-mono);
+    letter-spacing: 0.12em;
+  }
+  .memo-tag-ledger.is-overflow .memo-tag-hint {
+    display: block;
+  }
+  /* 滚到底：撤掉淡出与提示行——「下面还有」这句话在到底之后就不成立了
+     （留着会与已经见底的列表自相矛盾）。滚回上一点就自动恢复，是活的状态、不是一次性开关。 */
+  .memo-tag-ledger.is-at-end .memo-tag-scroll {
+    mask-image: none;
+  }
+  .memo-tag-ledger.is-at-end .memo-tag-hint {
+    display: none;
+  }
+  /* 索引行：一行「标签 + 条数」，两侧对齐便于竖着扫条数；行分隔用发丝线。
+     选中态走左侧 2px 竖线而不是底色——底色会把这行读成一个按钮，
+     竖线读作「指到这一条」，也与卡片头的编号同属「指认」语义。 */
+  .memo-tag-scroll .memo-filter-btn {
     display: flex;
     justify-content: space-between;
     gap: 8px;
-    padding: 3px 0;
+    width: 100%;
+    /* 右内边距 12px：给滚动条让位——overlay 滚动条浮在行右端，正好压住条数
+       （12px 按 Windows classic 细滚动条宽度取，macOS 的 overlay 更窄）。
+       行底线画在 border box 上，仍贯通到栏右缘，缩的只是条数这一列。 */
+    padding: 7px 12px 7px 8px;
     border: 0;
+    border-bottom: 1px solid var(--hair);
+    border-left: 2px solid transparent;
     background: transparent;
     color: var(--soft);
     text-align: left;
     font: 11.5px var(--font-mono);
+    letter-spacing: 0.06em;
     cursor: pointer;
-    transition: color 0.2s;
+    transition: color 0.2s, border-color 0.2s;
   }
-  .memo-rail-list .memo-filter-btn:hover,
-  .memo-rail-list .memo-filter-btn[aria-pressed='true'] {
+  .memo-tag-scroll .memo-filter-btn:hover {
     color: var(--accent);
   }
-  .memo-rail-list small {
+  .memo-tag-scroll .memo-filter-btn[aria-pressed='true'] {
+    color: var(--accent);
+    border-left-color: var(--accent);
+  }
+  .memo-tag-scroll .memo-filter-btn[aria-pressed='true'] small {
+    color: var(--accent);
+  }
+  .memo-tag-scroll small {
     color: var(--faint);
     font: 10.5px var(--font-mono);
   }
@@ -286,8 +387,9 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
   /* ===== 日期索引（日历）：跨年可用，只让「有记录的那天」成为可点项 ===== */
   .memo-cal-nav {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: 7px;
+    padding-top: 12px;
   }
   .memo-cal-step {
     width: 25px;
@@ -308,12 +410,45 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
   .memo-cal-step:active {
     transform: translateY(1px);
   }
-  .memo-cal-month {
+  .memo-cal-ym {
     flex: 1;
-    color: var(--ink);
-    text-align: center;
-    font: 10.5px var(--font-mono);
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 7px;
     white-space: nowrap;
+  }
+  /* 年份占一档展示字号（与 COLLECTION 的大数同一种「一眼读到」的数字），
+     月份退回索引栏的 mono 档——两者读的是两个层级，不是同一串文字拆两半。 */
+  .memo-cal-year {
+    color: var(--ink);
+    font: 300 22px var(--font-sans);
+    letter-spacing: 0.04em;
+  }
+  .memo-cal-month {
+    color: var(--soft);
+    font: 10.5px var(--font-mono);
+    letter-spacing: 0.1em;
+  }
+  /* 一键归位：只在离开最新月时出现。虚线描边——它是一次性动作，别读成常驻控件 */
+  .memo-cal-latest {
+    width: 100%;
+    margin-top: 8px;
+    padding: 4px 0;
+    border: 1px dashed var(--hair);
+    background: transparent;
+    color: var(--soft);
+    font: 10.5px var(--font-mono);
+    letter-spacing: 0.14em;
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .memo-cal-latest:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .memo-cal-latest[hidden] {
+    display: none;
   }
   .memo-cal-weekdays,
   .memo-cal-grid {
@@ -439,7 +574,7 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
   @media (max-width: 1023px) {
     .memo-archive {
       grid-template-columns: minmax(0, 1fr);
-      gap: 26px;
+      gap: 30px;
     }
     /* 索引栏收到记录栏上方：三段并排，横向摊开 */
     .memo-rail {
@@ -451,7 +586,6 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
     .memo-rail-section {
       margin: 0;
       padding: 0;
-      border-bottom: 0;
     }
   }
   @media (max-width: 767px) {
@@ -466,28 +600,31 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
   @media (max-width: 639px) {
     .memo-rail {
       grid-template-columns: minmax(0, 1fr);
-      gap: 18px;
+      /* 单列时段间距由 rail 的 gap 承担（段自身 margin 在 ≤1023 已清零），取与 PC 同值 32px
+         ——索引栏的模块边界在两端读起来是同一种断法。 */
+      gap: 32px;
     }
-    .memo-rail-section + .memo-rail-section {
-      padding-top: 18px;
-      border-top: 1px solid var(--hair);
-    }
+    /* 单列时不再给段加顶线：段的划分由各段自己的台头实线承担，
+       再加一条 hair 顶线就会与上一段末行的行分隔线并成一对（设计稿没有这两条线）。
+       2026-10-17 由「段间 hair 顶线」改回设计稿的这一版。 */
   }
 </style>
 
 <style is:global>
   /* 日期格必须写在全局块：格子是脚本用 createElement 造的，没有 Astro 的作用域属性，
      作用域选择器一个也命中不了（踩过一次：格子全部退回 UA 按钮样式，日期圆点不显示）。 */
-  /* 日期格固定 21px 行高而非正方格：240px 索引栏下格宽随栏伸展，日期仍保持紧凑节奏。 */
+  /* 日期格固定 24px 行高而非正方格：240px 索引栏下格宽随栏伸展，日期仍保持紧凑节奏；
+     24px 是「有记录的那天可点」撑出的最小触控宽裕度（21px 时点起来发紧）。 */
   .memo-cal-day {
     width: 100%;
-    height: 21px;
+    height: 24px;
     display: grid;
     place-items: center;
     border: 0;
     background: transparent;
     color: var(--soft);
     font: 10.5px var(--font-mono);
+    transition: color 0.15s, background-color 0.15s;
   }
   button.memo-cal-day {
     cursor: pointer;
@@ -501,6 +638,10 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
   .memo-cal-day.has-record {
     color: var(--accent);
     font-weight: 600;
+  }
+  /* 悬停底色把「可以点」说清楚：它是同一枚 accent 的 10% 淡铺，不是第二种强调色 */
+  .memo-cal-day.has-record:hover {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
   }
   .memo-cal-day.is-today {
     outline: 1px solid var(--hair);
@@ -548,10 +689,13 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
     try { return JSON.parse(el.dataset.tags || '[]') as string[]; } catch { return []; }
   };
 
-  // ===== 索引计数（标签条数 / COLLECTION 总数）=====
+  // ===== 索引计数（标签条数 / COLLECTION 总数 / 标签台头）=====
   // 计数一律从当前 DOM 现算：增量同步会增删卡片，构建时算好的数字会过期。
   const countEls = [...document.querySelectorAll<HTMLElement>('[data-count]')];
   const totalEl = document.querySelector<HTMLElement>('[data-count-total]');
+  // 标签索引台头右端的计数：与记录栏头行的 TAGS 同口径（都是展示集合去重后的标签数），
+  // 两处各自渲染、同一个来源，所以谁都不能写死——过滤与增量同步后一起重算。
+  const tagMetaEls = [...document.querySelectorAll<HTMLElement>('[data-tag-meta]')];
   function updateStats() {
     const cards = moments();
     const byTag = new Map<string, number>();
@@ -561,6 +705,15 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
       el.textContent = pad2(key === 'all' ? cards.length : byTag.get(key) || 0);
     });
     if (totalEl) totalEl.textContent = String(cards.length);
+  }
+
+  // ===== 标签台账的溢出判定 =====
+  // 白名单标签固定，标签行只随构建变化（增量同步改的是卡片、不是标签行），
+  // 所以首屏判一次即可：scrollHeight 只有在运行时（字体就位后）才拿得到。
+  const tagLedger = document.getElementById('memo-tag-ledger');
+  const tagScroll = tagLedger?.querySelector<HTMLElement>('.memo-tag-scroll');
+  if (tagLedger && tagScroll && tagScroll.scrollHeight > tagScroll.clientHeight + 4) {
+    tagLedger.classList.add('is-overflow');
   }
 
   // ===== 过滤（抽函数：filter 点击 / 日历跳转 / 增量同步共用）=====
@@ -584,6 +737,7 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
     });
     if (countEl) countEl.textContent = String(visible);
     if (tagCountEl) tagCountEl.textContent = String(shownTags.size);
+    tagMetaEls.forEach((el) => { el.textContent = pad2(shownTags.size); });
   }
   // 编号重排：增量变化后统一重算（编号 = 列表索引，随新增/删除顺延）
   function renumber() {
@@ -612,8 +766,12 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
   let renderCalendar: (() => void) | null = null;
   const calGrid = document.getElementById('memo-cal-grid');
   const calMonth = document.getElementById('memo-cal-month');
+  const calYear = document.getElementById('memo-cal-year');
+  const calLatest = document.getElementById('memo-cal-latest');
   if (calGrid && calMonth && listEl) {
-    const monthFmt = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long' });
+    // 年月拆两档渲染，但**同一份格式化事实**：formatToParts 让年份与月份各取所需，
+    // 不写第二份 locale 规则（月份显示成「10月」还是「十月」由 Intl 决定，不由模板猜）。
+    const ymFmt = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long' });
     const dayFmt = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
     const noneLabel = memoI18n?.dataset.calnone ?? '';
     const recordsLabel = memoI18n?.dataset.calrecords ?? '';
@@ -631,17 +789,30 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
       return map;
     };
     const latestDate = [...byDate().keys()].sort().at(-1) || '';
-    let view = latestDate
+    // 最新月 = 归位按钮的落点：离开它才出现按钮，回到它就收起。与 view 分开存，
+    // 否则翻页会把「最新」这个坐标一起翻掉（那就没得归位了）。
+    const latestView = latestDate
       ? new Date(Number(latestDate.slice(0, 4)), Number(latestDate.slice(5, 7)) - 1, 1)
       : null;
+    let view = latestView ? new Date(latestView) : null;
 
     renderCalendar = () => {
       if (!view) return;
       const year = view.getFullYear();
       const month = view.getMonth();
       const records = byDate();
-      calMonth.textContent = monthFmt.format(view);
+      // 年与月各吃自己那一 part。**量词要跟着月份 part 捡回来**：zh-CN 的「10月」在
+      // formatToParts 里是 month="10" + literal="月" 两段，只取 month 就只剩一个裸数字。
+      // 拼紧随其后的 literal 而不是写死「月」字——en 那边它是空格，trim 后自然消失。
+      const parts = ymFmt.formatToParts(view);
+      const monthIdx = parts.findIndex((p) => p.type === 'month');
+      const monthTail = parts[monthIdx + 1]?.type === 'literal' ? parts[monthIdx + 1].value.trim() : '';
+      if (calYear) calYear.textContent = parts.find((p) => p.type === 'year')?.value ?? '';
+      calMonth.textContent = `${parts[monthIdx]?.value ?? ''}${monthTail}`;
       calMonth.setAttribute('datetime', `${year}-${pad2(month + 1)}`);
+      if (calLatest) {
+        calLatest.hidden = !latestView || (year === latestView.getFullYear() && month === latestView.getMonth());
+      }
       const frag = document.createDocumentFragment();
       // 周一起排（中文日历惯例）：getDay() 里周日是 0，平移到周一为 0
       const lead = (new Date(year, month, 1).getDay() + 6) % 7;
@@ -692,6 +863,12 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
       view = new Date(view.getFullYear(), view.getMonth() + 1, 1);
       renderCalendar?.();
     });
+    // 一键归位：回到「最新记录所在的月」（不是今天所在的月——日历的点是有记录的日子）
+    calLatest?.addEventListener('click', () => {
+      if (!latestView) return;
+      view = new Date(latestView);
+      renderCalendar?.();
+    });
     renderCalendar();
   }
   updateStats();
@@ -726,6 +903,13 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
 
   // 轮播滚动态（scroll 不冒泡，capture 捕获）
   document.addEventListener('scroll', (e) => {
+    // 标签台账滚到底：撤掉「下面还有」的淡出与提示（判定留 2px 容差——
+    // 高 DPI 与缩放下的 scrollTop 是小数，严格相等会漏判）
+    const box = e.target instanceof Element ? e.target.closest<HTMLElement>('.memo-tag-scroll') : null;
+    if (box && tagLedger) {
+      tagLedger.classList.toggle('is-at-end', box.scrollTop + box.clientHeight >= box.scrollHeight - 2);
+      return;
+    }
     const track = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-track]') : null;
     if (!track) return;
     const carousel = track.closest<HTMLElement>('[data-carousel]');

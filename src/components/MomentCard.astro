@@ -227,11 +227,23 @@ const dateIso = m.date.replace(/\./g, '-');
        代价是底部约一行不再显示内容。
        斜坡长度由「露几行」派生（1/4）——不另立一个可配数字，改 maxLines 时占比不变。
        纯 alpha 的功能层遮罩，不是装饰渐变（AGENTS §2.4 例外条）；
-       currentColor 是正文色、alpha 恒 1，顺带避开颜色字面量。 */
+       currentColor 是正文色、alpha 恒 1，顺带避开颜色字面量。
+       七段停靠点逼近 smoothstep（3t²−2t³）而不是单段线性斜坡：线性斜坡的透明度导数
+       在起点（0 → 固定值）与终点（固定值 → 0）各有一次突变，视觉上起点处「开始变淡」
+       与终点处「落到全透明」各有一条看得见的棱线，落到图片上就是一条灰带（2026-10-17
+       作者截图确认）。缓入缓出后两端斜率归零，内容自上而下慢慢趋向几乎不可见，
+       不再出现阶跃感。停靠点位置仍全部由 --memo-fold-fade 派生，不新增可配数字：
+       淡出区间 0% → 15% → 30% → 50% → 70% → 85% → 100%，
+       对应透明度 100 / 94 / 78 / 50 / 22 / 6 / 0。 */
     --memo-fold-fade: calc(var(--memo-fold-lines) * 1lh / 4);
     mask-image: linear-gradient(
       to bottom,
       currentColor calc(100% - 1lh - var(--memo-fold-fade)),
+      color-mix(in srgb, currentColor 94%, transparent) calc(100% - 1lh - var(--memo-fold-fade) * 0.85),
+      color-mix(in srgb, currentColor 78%, transparent) calc(100% - 1lh - var(--memo-fold-fade) * 0.7),
+      color-mix(in srgb, currentColor 50%, transparent) calc(100% - 1lh - var(--memo-fold-fade) * 0.5),
+      color-mix(in srgb, currentColor 22%, transparent) calc(100% - 1lh - var(--memo-fold-fade) * 0.3),
+      color-mix(in srgb, currentColor 6%, transparent) calc(100% - 1lh - var(--memo-fold-fade) * 0.15),
       transparent calc(100% - 1lh)
     );
   }
