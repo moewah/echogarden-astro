@@ -65,11 +65,11 @@ const faviconType = `image/${siteConfig.profile.avatar.split('.').pop() ?? 'webp
 //
 // 顺序要点：自托管拉丁必须排在 system-ui 之前，拉丁才归 webfont；system-ui 在 macOS / Windows
 // 解析为 SF / Segoe UI，两者都不含汉字，所以汉字会穿透到紧随其后的中文字体。
-// 'Hiragino Sans GB' 排在 'PingFang SC' 之前：macOS 上它笔画更细、字怀更开，小字号更锐
-// （作者实机确认）。它只有 W3/W6 两个字重—— 300/400/500 会塌为 W3、600 走 W6；
-// iOS 未预装它（属可下载档），会静默降级到紧随其后的 PingFang SC。
-const fontSansStack = `'Plus Jakarta Sans', system-ui, 'Hiragino Sans GB', 'PingFang SC', 'Microsoft YaHei', sans-serif`;
-const fontMonoStack = `'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Hiragino Sans GB', 'PingFang SC', 'Microsoft YaHei', monospace`;
+// CJK 依次落 PingFang SC（macOS / iOS）→ Microsoft YaHei（Windows）→ Noto Sans CJK SC（Linux）。
+// Linux 点名 SC 而不靠 sans-serif / monospace 别名：fontconfig 缺少语言提示时逐字回退到 JP，
+// 中文会用日文字形；点名后解析确定。
+const fontSansStack = `'Plus Jakarta Sans', system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif`;
+const fontMonoStack = `'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', monospace`;
 // 拉丁只有一份，直接预热。
 const latinPreload = '/fonts/plus-jakarta-sans-var-latin.woff2';
 
