@@ -387,31 +387,37 @@ img.is-broken {
 }
 
 /* 细版滚动条：滚动条是档案器件不是装饰——细、静音（faint 色缩进 2px）、悬停才升 accent。
-   覆盖两处真实滚动面：代码块（横向溢出）/ 周刊目录（纵向列表）；默认粗灰条在纸面语境里过重。
+   覆盖三处真实滚动面：代码块（横向溢出）/ 周刊正文的移动端折叠襟列表与 PC 索引卡列表（纵向）；
+   默认粗灰条在纸面语境里过重。两处目录列表的类名写在 pages/weekly/[slug].astro 的 scoped style 里
+   （Astro 只加 data-astro-cid 属性、不哈希类名，所以可以在这里并排声明），改名时两处要同步。
    方角不圆角：圆角红线只豁免档案语义的圆，滚动条不在列。
    只用 ::-webkit- 实现：标准属性 scrollbar-color / scrollbar-width 一旦声明，
    Chrome 121+ / Edge / Safari 会整体忽略 ::-webkit-scrollbar-* （Chromium:
    "scrollbar-color now disables custom scrollbars"），悬停升 accent 就永远不生效。
    代价：Firefox 回落系统默认滚动条（无法与标准属性共存，二选一） */
 pre.astro-code::-webkit-scrollbar,
-.weekly-dir-list::-webkit-scrollbar {
+.weekly-contents-list::-webkit-scrollbar,
+.weekly-toc-cardlist::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 pre.astro-code::-webkit-scrollbar-thumb,
-.weekly-dir-list::-webkit-scrollbar-thumb {
+.weekly-contents-list::-webkit-scrollbar-thumb,
+.weekly-toc-cardlist::-webkit-scrollbar-thumb {
   background: var(--faint);
   border: 2px solid transparent;
   background-clip: content-box;
 }
 pre.astro-code::-webkit-scrollbar-thumb:hover,
-.weekly-dir-list::-webkit-scrollbar-thumb:hover {
+.weekly-contents-list::-webkit-scrollbar-thumb:hover,
+.weekly-toc-cardlist::-webkit-scrollbar-thumb:hover {
   background: var(--accent);
   border: 2px solid transparent;
   background-clip: content-box;
 }
 pre.astro-code::-webkit-scrollbar-track,
-.weekly-dir-list::-webkit-scrollbar-track {
+.weekly-contents-list::-webkit-scrollbar-track,
+.weekly-toc-cardlist::-webkit-scrollbar-track {
   background: transparent;
 }
 :is(.markdown-body, .album-body) del,

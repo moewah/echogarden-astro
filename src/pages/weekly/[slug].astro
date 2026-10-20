@@ -33,7 +33,13 @@ interface Props {
   post: WeeklyPost;
 }
 const { post } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
+// 正文目录条目：h2–h6，与服务端已生成的标题 id（satteri 的 slug）一一对应。
+// 目录在构建期渲染成静态 HTML——无 JS 时折叠襟靠原生 <details> 展开、PC 靠纯 CSS 悬停开卡；
+// 脚本只在其上叠加「当前节跟踪 / 埋点 / 点击后收起 / 展开时居中当前行」。
+const tocItems = headings.filter((heading) => heading.depth >= 2 && heading.depth <= 6);
+const hasToc = tocItems.length > 0;
+const tocLevel = (depth: number) => `h${depth}`;
 
 const sorted = await getSortedWeekly();
 const history = sorted.filter((p) => p.id !== post.id);
@@ -116,6 +122,34 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
 
       <div class="weekly-reading-layout">
         <article class="weekly-article mx-auto min-w-0 max-w-[720px]">
+          <!-- 移动端目录：封面顶部，默认折叠（PC 由右侧 gutter 的刻度轴 + 索引卡接管）。
+               折叠襟本身就是 PC 那张索引卡的同款物件：襟头 = 卡头，展开列表 = 卡内行。
+               条目与襟头计数均在构建期渲染（无 JS 也能展开、能跳），脚本只做增强。 -->
+          <details class="weekly-contents" data-contents hidden={!hasToc}>
+            <summary>
+              <span class="weekly-contents-title">
+                <b>{i18n.weekly.toc}</b><em>{i18n.weekly.tocEn}</em>
+              </span>
+              <span class="weekly-contents-meta">
+                <span class="weekly-contents-count">{i18n.weekly.tocCount.replace('{n}', String(tocItems.length))}</span>
+                <span class="weekly-contents-action">
+                  <span class="when-closed">{i18n.weekly.tocExpand}</span><span class="when-open">{i18n.weekly.tocCollapse}</span>
+                </span>
+              </span>
+            </summary>
+            <ol class="weekly-contents-list" data-contents-list>
+              {
+                tocItems.map((item) => (
+                  <li class="weekly-contents-item" data-level={tocLevel(item.depth)}>
+                    <a class="weekly-contents-link" data-level={tocLevel(item.depth)} href={`#${item.slug}`}>
+                      {item.text}
+                    </a>
+                  </li>
+                ))
+              }
+            </ol>
+          </details>
+
           <div class="img-ph img-ph--post mt-7 aspect-video overflow-hidden border border-[var(--hair)] bg-[var(--bg)] reveal">
             <PhotoImg
               src={post.data.cover}
@@ -137,7 +171,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
             <Content />
           </div>
 
-          <!-- 文末分享：读后才做的动作（PC 与移动一致）；读中要用的目录 / AI 辅助在右下角悬浮 -->
+          <!-- 文末分享：读后才做的动作（PC 与移动一致）；读中要用的目录在封面顶部（移动）/ 右侧 gutter（PC），AI 辅助在右下角悬浮 -->
           <div class="weekly-share">
             <div id="weekly-share-menu" class="weekly-share-menu" data-share-menu hidden role="menu" aria-label={i18n.weekly.shareMenuAria}>
               <div class="weekly-share-menu-head">
@@ -258,20 +292,55 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
           </nav>
         </article>
 
-        <nav class="weekly-toc" aria-label={i18n.weekly.toc} data-state="scroll" data-id={post.id} data-issue={issue} data-read-min={readMin} hidden>
+        <nav
+          class="weekly-toc"
+          aria-label={i18n.weekly.toc}
+          data-id={post.id}
+          data-issue={issue}
+          data-read-min={readMin}
+          hidden={!hasToc}
+        >
           <div class="weekly-toc-inner">
-            <ol class="weekly-toc-list" />
+            <!-- 静止态：一条竖发丝线 + 向右的小刻度（h2 长 / h3 短，当前节 accent） -->
+            <div class="weekly-toc-axis">
+              <ol class="weekly-toc-ticks">
+                {
+                  tocItems.map((item) => (
+                    <li>
+                      <a class="weekly-toc-tick" data-level={tocLevel(item.depth)} href={`#${item.slug}`} aria-label={item.text} />
+                    </li>
+                  ))
+                }
+              </ol>
+            </div>
+            <!-- 悬停态：整张索引卡向右滑出，允许伸出 wrap；右缘由纯 CSS 的 --toc-shift 钳在视口内 -->
+            <div class="weekly-toc-cardwrap">
+              <div class="weekly-toc-card">
+                <div class="weekly-toc-cardhead">
+                  <span><b>{i18n.weekly.tocEn}</b> — {i18n.weekly.toc}</span>
+                  <span class="weekly-toc-cardcount">{String(tocItems.length).padStart(2, '0')}</span>
+                </div>
+                <ol class="weekly-toc-cardlist">
+                  {
+                    tocItems.map((item) => (
+                      <li class="weekly-toc-carditem" data-level={tocLevel(item.depth)}>
+                        <a class="weekly-toc-cardlink" data-level={tocLevel(item.depth)} href={`#${item.slug}`}>
+                          {item.text}
+                        </a>
+                      </li>
+                    ))
+                  }
+                </ol>
+              </div>
+            </div>
           </div>
         </nav>
       </div>
 
       <Lightbox />
 
-      <!-- 阅读中工具（悬浮，z-40，与右下角既有悬浮件同层同形）：DOM 顺序 = 视觉顺序，目录在上、AI 辅助在下；返回顶部在最上（自动淡出不留洞） -->
+      <!-- 阅读中工具（悬浮，z-40，与右下角既有悬浮件同层同形）：目录已移出悬浮链（封面顶部 / 右侧 gutter），这里只剩 AI 辅助；返回顶部在最上（自动淡出不留洞） -->
       <div class="weekly-tools">
-        <button type="button" class="weekly-tools-btn weekly-tools-toc" aria-label={i18n.weekly.toc} data-toc-toggle>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16" /><path d="M4 12h10" /><path d="M4 17h16" /></svg>
-        </button>
         <button
           type="button"
           class="weekly-tools-btn"
@@ -295,14 +364,6 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
         </button>
       </div>
 
-      <!-- 移动端目录面板（由悬浮目录按钮唤起，仅移动端使用） -->
-      <div class="weekly-dir-panel" id="weekly-dir-panel" hidden>
-        <div class="weekly-dir-head">
-          <span>DIRECTORY</span>
-          <button type="button" class="weekly-dir-close" data-dir-close>{i18n.weekly.tocClose}</button>
-        </div>
-        <ol class="weekly-dir-list" id="weekly-dir-list"></ol>
-      </div>
 
       <aside class="weekly-history mx-auto mt-12 max-w-[680px]">
         <div class="flex items-baseline justify-between border-b border-[var(--line)] pb-3 font-mono text-[10.5px] tracking-[0.12em] text-[var(--faint)]">
@@ -781,17 +842,9 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     pointer-events: auto;
     transform: none;
   }
-  /* 返回顶部是全局组件（Layout 挂载），在本页上移到工具组之上（目录存在 = 链底 + 两步，链顶）：它滚动停止 3 秒后自动淡出，
-     放在链顶消失时不会在链中留洞；目录按钮隐藏时（PC 有轨道 / 无小标题）它下移一格，链上同样不留空洞 */
+  /* 返回顶部是全局组件（Layout 挂载），在本页上移到工具组之上：目录已移出悬浮链（封面下 / 右侧 gutter），
+     工具组只剩 AI 辅助一件，所以任何宽度都是「链底 + 一步」。它滚动停止 3 秒后自动淡出，放在链顶消失时不会在链中留洞 */
   #back-to-top {
-    bottom: calc(var(--float-base) + var(--float-qr-offset) + var(--float-step) * 2);
-  }
-  @media (min-width: 1024px) {
-    #back-to-top {
-      bottom: calc(var(--float-base) + var(--float-qr-offset) + var(--float-step));
-    }
-  }
-  body.weekly-no-toc #back-to-top {
     bottom: calc(var(--float-base) + var(--float-qr-offset) + var(--float-step));
   }
   .weekly-tools-btn {
@@ -865,77 +918,131 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
   .weekly-tools-btn[data-state='failed'] .weekly-tools-hint-failed {
     display: block;
   }
-  .weekly-dir-panel {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 70;
-    border-top: 1px solid var(--line);
+  /* ── 移动端目录（<1024）：封面顶部，默认折叠 ──
+     折叠襟本身就是 PC 索引卡的同款物件（panel 底 + line 实线框，襟头 = 卡头），
+     所以两端的目录读起来是同一张卡，不是两套 UI。PC 由右侧 gutter 接管后这里整块让位。 */
+  .weekly-contents {
+    /* 宽度跟随 article（720px）而不取阅读栏的 680px：它紧贴封面，两个不同基准的容器相邻会差 20px/侧，
+       视觉上像没对齐——对齐对象是它下面的封面，不是正文栏 */
+    /* 上边距与封面自己的 mt-7（28px）同档：板块分隔线 → 襟 → 封面两段留白等宽 */
+    margin: 28px 0 0;
+    border: 1px solid var(--line);
     background: var(--panel);
   }
-  .weekly-dir-panel[hidden] {
-    display: none;
-  }
-  .weekly-dir-head {
+  .weekly-contents > summary {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 1px solid var(--line);
-    padding: 12px 16px;
-    color: var(--faint);
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    letter-spacing: 0.18em;
-  }
-  .weekly-dir-close {
-    border: 0;
-    background: none;
-    color: var(--soft);
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    letter-spacing: 0.1em;
+    gap: 12px;
+    padding: 12px 14px;
+    list-style: none;
     cursor: pointer;
   }
-  .weekly-dir-close:hover {
+  .weekly-contents > summary::-webkit-details-marker {
+    display: none;
+  }
+  .weekly-contents > summary::marker {
+    content: '';
+  }
+  .weekly-contents > summary:focus-visible {
+    outline: 1.5px solid var(--accent);
+    outline-offset: -4px;
+  }
+  .weekly-contents[open] > summary {
+    border-bottom: 1px solid var(--hair);
+  }
+  .weekly-contents-title {
+    display: inline-flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
+  }
+  .weekly-contents-title b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .weekly-contents-title em {
+    color: var(--faint);
+    font-size: 10.5px;
+    font-style: normal;
+    font-weight: 400;
+    letter-spacing: 0.18em;
+  }
+  .weekly-contents-meta {
+    display: inline-flex;
+    flex: none;
+    align-items: baseline;
+    gap: 10px;
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.1em;
+  }
+  .weekly-contents-count {
+    font-size: 10.5px;
+  }
+  .weekly-contents-action {
+    color: var(--soft);
+  }
+  .weekly-contents > summary:hover .weekly-contents-action {
     color: var(--accent);
   }
-  .weekly-dir-list {
-    max-height: 55vh;
+  .weekly-contents .when-open {
+    display: none;
+  }
+  .weekly-contents[open] .when-open {
+    display: inline;
+  }
+  .weekly-contents[open] .when-closed {
+    display: none;
+  }
+  .weekly-contents-list {
+    max-height: 52vh;
     margin: 0;
     padding: 0;
     overflow-y: auto;
     list-style: none;
   }
-  .weekly-dir-item a {
+  .weekly-contents-link {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: 10px;
     border-bottom: 1px solid var(--hair);
-    padding: 12px 16px;
+    padding: 9px 14px;
     color: var(--soft);
-    font-size: 13px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
     line-height: 1.6;
     text-decoration: none;
     transition: color 0.2s ease;
   }
-  .weekly-dir-item a:hover {
+  .weekly-contents-item:last-child .weekly-contents-link {
+    border-bottom: 0;
+  }
+  /* 行内不带序号，层级只靠缩进：h3 整行内推一档（移动襟 20px） */
+  .weekly-contents-item[data-level='h3'] .weekly-contents-link {
+    padding-left: 34px;
+    color: var(--faint);
+    font-size: 10.5px;
+  }
+  /* 悬停/聚焦一律升 accent，不分层级——两件事要同时成立：
+     ① 必须排在 h3 基色规则之后；② 必须带上同等特异性的层级选择器。
+     否则 .weekly-contents-item[data-level='h3'] .weekly-contents-link（0,3,0）
+     会盖过 .weekly-contents-link:hover（0,2,0），h3 行永远不会升色 */
+  .weekly-contents-link:hover,
+  .weekly-contents-link:focus-visible,
+  .weekly-contents-item[data-level] .weekly-contents-link:hover,
+  .weekly-contents-item[data-level] .weekly-contents-link:focus-visible {
     color: var(--accent);
   }
-  .weekly-dir-item.is-current a {
-    color: var(--accent);
-  }
-  .weekly-dir-item.is-current a::before {
-    content: '';
-    flex: none;
-    width: 10px;
-    height: 1px;
-    background: var(--accent);
-  }
-  /* 断点与右侧轨道同步（1024）：PC 有右侧轨道，浮动目录按钮与底部面板让位 */
+  /* 当前节在移动端只做语义标记（aria-current 供脚本把该行滚进视野、屏幕阅读器报「当前」），
+     不上色：目录是拿来跳的，不是进度条；accent 在这里只给交互（悬停 / 聚焦） */
   @media (min-width: 1024px) {
-    .weekly-dir-panel,
-    .weekly-tools-toc {
+    .weekly-contents {
       display: none;
     }
   }
@@ -997,125 +1104,16 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     left: -1000px;
     opacity: 0;
   }
+  /* ── PC 目录（≥1024）：wrap 之内、680 版心之外的 gutter ──
+     静止：贴版心右缘 +18px 的一条竖发丝线 + 向右的小刻度（h2 长 / h3 短，当前节 accent）。
+     悬停：整张索引卡向右滑出，允许伸出 wrap 之外；卡片右缘由 min(0px, 50vw - 704px) 钳在视口内（--toc-shift）。
+     两态都落在 gutter，不压正文；钳制预先写进变量，滑出动画从左移后的位置起步，不会先闪出视口。
+     340 = 阅读版心 680 的一半，18 = 版心右缘到 gutter 的留白 */
   .weekly-toc {
     display: none;
   }
   .weekly-toc[hidden] {
     display: none;
-  }
-  .weekly-toc-inner {
-    --toc-bar-width: 24px;
-    --toc-hit-width: 48px;
-    position: sticky;
-    top: 50%;
-    width: clamp(180px, 18vw, 220px);
-    margin-left: auto;
-    pointer-events: none;
-    transform: translateY(-50%);
-  }
-  .weekly-toc-list {
-    display: flex;
-    width: var(--toc-hit-width);
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 4px;
-    margin: 0 0 0 auto;
-    padding: 0;
-    list-style: none;
-    pointer-events: auto;
-  }
-  .weekly-toc-link {
-    --toc-wave: 0;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    min-height: 6px;
-    width: var(--toc-hit-width);
-    color: var(--faint);
-  }
-  .weekly-toc-bar {
-    display: block;
-    flex: none;
-    width: var(--toc-bar-width);
-    height: 2px;
-    background: var(--hair);
-    border-radius: 1px;
-    transform-origin: right center;
-    transform: scaleX(calc(1 + var(--toc-wave) * 0.44));
-    transition: transform 0.32s cubic-bezier(0.2, 0.7, 0.2, 1), background-color 0.24s ease, opacity 0.24s ease;
-  }
-  .weekly-toc-link[data-level='h3'] .weekly-toc-bar {
-    opacity: 0.72;
-  }
-  .weekly-toc-link[data-level='h4'] .weekly-toc-bar {
-    opacity: 0.55;
-  }
-  .weekly-toc-link[data-level='h5'] .weekly-toc-bar {
-    opacity: 0.42;
-  }
-  .weekly-toc-link[data-level='h6'] .weekly-toc-bar {
-    opacity: 0.32;
-  }
-  .weekly-toc[data-state='hover'] .weekly-toc-link[data-level='h3'] .weekly-toc-bar {
-    opacity: 0.82;
-  }
-  .weekly-toc[data-state='hover'] .weekly-toc-link[data-level='h4'] .weekly-toc-bar {
-    opacity: 0.7;
-  }
-  .weekly-toc[data-state='hover'] .weekly-toc-link[data-level='h5'] .weekly-toc-bar {
-    opacity: 0.62;
-  }
-  .weekly-toc[data-state='hover'] .weekly-toc-link[data-level='h6'] .weekly-toc-bar {
-    opacity: 0.55;
-  }
-  .weekly-toc-link[data-hovered='true'] .weekly-toc-bar {
-    background: var(--accent);
-    transform: scaleX(2);
-  }
-  .weekly-toc-label {
-    position: absolute;
-    right: calc(var(--toc-hit-width) + 16px);
-    width: max-content;
-    max-width: none;
-    visibility: hidden;
-    opacity: 0;
-    color: var(--soft);
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    line-height: 1.5;
-    text-align: right;
-    white-space: nowrap;
-    overflow: visible;
-    z-index: 1;
-    padding: 3px 0 3px 10px;
-    transform: translateX(8px);
-    transition: opacity 0.18s ease, transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), color 0.18s ease;
-  }
-  .weekly-toc-link[data-hovered='true'] .weekly-toc-label {
-    visibility: visible;
-    opacity: 1;
-    color: var(--accent);
-    font-weight: 600;
-    transform: translateX(0);
-  }
-  .weekly-toc-link[aria-current='location'] .weekly-toc-bar {
-    background: var(--accent);
-  }
-  .weekly-toc-link[aria-current='location'] .weekly-toc-label {
-    color: var(--accent);
-  }
-  .weekly-toc-link[data-hovered='true'][data-level='h2'] .weekly-toc-label {
-    font-weight: 600;
-  }
-  .weekly-toc-link[data-hovered='true'][data-level='h3'] .weekly-toc-label {
-    font-weight: 500;
-  }
-  .weekly-toc-link[data-hovered='true'][data-level='h4'] .weekly-toc-label,
-  .weekly-toc-link[data-hovered='true'][data-level='h5'] .weekly-toc-label,
-  .weekly-toc-link[data-hovered='true'][data-level='h6'] .weekly-toc-label {
-    font-weight: 400;
   }
   @media (min-width: 1024px) {
     .weekly-toc:not([hidden]) {
@@ -1125,12 +1123,162 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
       pointer-events: none;
     }
     .weekly-toc-inner {
-      pointer-events: none;
+      position: sticky;
+      top: 32vh;
+      width: 28px;
+      margin-left: calc(50% + 340px + 18px);
+      pointer-events: auto;
     }
   }
+  .weekly-toc-axis {
+    position: relative;
+    width: 28px;
+    padding: 8px 0;
+  }
+  /* 轴线：gutter 内偏左，刻度向右伸——刻度指向滑出的那张卡 */
+  .weekly-toc-axis::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 7px;
+    width: 1px;
+    background: var(--hair);
+  }
+  .weekly-toc-ticks {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .weekly-toc-tick {
+    position: relative;
+    display: block;
+    width: 28px;
+    min-height: 5px;
+    cursor: pointer;
+  }
+  .weekly-toc-tick::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 8px;
+    width: 10px;
+    height: 1.5px;
+    background: var(--faint);
+    opacity: 0.5;
+    transform: translateY(-50%);
+    transition: width 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), background-color 0.2s ease, opacity 0.2s ease;
+  }
+  .weekly-toc-tick[data-level='h3']::before {
+    width: 6px;
+    opacity: 0.35;
+  }
+  .weekly-toc-tick[aria-current='location']::before {
+    width: 16px;
+    height: 2px;
+    background: var(--accent);
+    opacity: 1;
+  }
+  .weekly-toc-tick:focus-visible {
+    outline: 1.5px solid var(--accent);
+    outline-offset: 3px;
+  }
+  /* 卡与轴之间的 12px 是悬停热区桥：指针从轴移向卡的过程中不断链。
+
+     视口钳制（纯几何，不靠 JS 实测）：卡允许伸出 wrap，但不许溢出视口。
+     轴左缘恒等于 50vw + 358（wrap 恒居中 ⇒ 版面中线 = 50vw，再 + 340 版心半边 + 18 留白），
+     卡的自然右缘 = 轴左缘 + 28（轴宽）+ 286（卡宽）= 50vw + 672。
+     所以溢出量只由视口宽度决定，一条 min() 就能钳住：704 = 672 + 32（16 安全边距 + 16 预留经典滚动条——vw 含滚动条）。
+     不用 JS 实测是因为 :hover 可能在不触发 pointerenter 的情况下生效（内容滚到静止指针下方），事件式测量会漏。 */
+  .weekly-toc-cardwrap {
+    --toc-shift: min(0px, calc(50vw - 704px));
+    position: absolute;
+    top: 50%;
+    left: 100%;
+    width: 286px;
+    padding-left: 12px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(calc(var(--toc-shift) - 6px), -50%);
+    transition: opacity 0.2s ease, transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .weekly-toc-inner:hover .weekly-toc-cardwrap,
+  .weekly-toc-inner:focus-within .weekly-toc-cardwrap {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(var(--toc-shift), -50%);
+  }
+  .weekly-toc-card {
+    display: flex;
+    max-height: 62vh;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .weekly-toc-cardhead {
+    display: flex;
+    flex: none;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    padding: 10px 12px 8px;
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.18em;
+  }
+  .weekly-toc-cardhead b {
+    color: var(--soft);
+    font-weight: 600;
+  }
+  .weekly-toc-cardlist {
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+  .weekly-toc-cardlink {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    border-bottom: 1px solid var(--hair);
+    padding: 7px 12px;
+    color: var(--soft);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    line-height: 1.55;
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
+  .weekly-toc-carditem:last-child .weekly-toc-cardlink {
+    border-bottom: 0;
+  }
+  /* 行内不带序号，层级只靠缩进：h3 整行内推一档（卡内 20px），与移动端折叠襟同一套语法 */
+  .weekly-toc-carditem[data-level='h3'] .weekly-toc-cardlink {
+    padding-left: 32px;
+    color: var(--faint);
+    font-size: 10.5px;
+  }
+  /* 为什么排在 h3 基色规则之后并重复层级选择器：同移动端折叠襟的说明（特异性） */
+  .weekly-toc-cardlink:hover,
+  .weekly-toc-cardlink:focus-visible,
+  .weekly-toc-carditem[data-level] .weekly-toc-cardlink:hover,
+  .weekly-toc-carditem[data-level] .weekly-toc-cardlink:focus-visible {
+    color: var(--accent);
+  }
+  .weekly-toc-cardlink[aria-current='location'],
+  .weekly-toc-carditem[data-level='h3'] .weekly-toc-cardlink[aria-current='location'] {
+    color: var(--accent);
+  }
   @media (prefers-reduced-motion: reduce) {
-    .weekly-toc-bar,
-    .weekly-toc-label,
+    .weekly-toc-tick::before,
+    .weekly-toc-cardwrap,
+    .weekly-contents-link,
     .weekly-tools,
     .weekly-tools-btn {
       transition: none;
@@ -1142,119 +1290,39 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
 <script>
   const weeklyBody = document.querySelector<HTMLElement>('.weekly-reading-body');
   const weeklyToc = document.querySelector<HTMLElement>('.weekly-toc');
-  const weeklyTocInner = weeklyToc?.querySelector<HTMLElement>('.weekly-toc-inner');
-  const weeklyTocList = weeklyToc?.querySelector<HTMLOListElement>('.weekly-toc-list');
+  const weeklyContents = document.querySelector<HTMLDetailsElement>('[data-contents]');
+  const weeklyContentsList = document.querySelector<HTMLOListElement>('[data-contents-list]');
   const weeklyHeadings = weeklyBody ? [...weeklyBody.querySelectorAll<HTMLElement>('h2, h3, h4, h5, h6')] : [];
 
-  if (weeklyToc && weeklyTocList && weeklyHeadings.length > 0) {
-    const tocItems = weeklyHeadings.map((heading, index) => {
-      if (!heading.id) heading.id = `weekly-section-${index + 1}`;
-      const text = heading.textContent?.trim() ?? '';
-      const level = heading.tagName.toLowerCase();
-      const item = document.createElement('li');
-      const link = document.createElement('a');
-      const label = document.createElement('span');
-      const bar = document.createElement('span');
+  const trackTocClick = (level: string) => {
+    const track = (window as any).trackEvent;
+    if (typeof track === 'function') {
+      track('weekly-toc-click', {
+        id: weeklyToc?.dataset.id ?? '',
+        issue: weeklyToc?.dataset.issue ?? '',
+        level,
+      });
+    }
+  };
 
-      link.href = `#${heading.id}`;
-      link.className = 'weekly-toc-link';
-      link.dataset.level = level;
-      item.dataset.level = level;
-      link.setAttribute('aria-label', text);
-      label.className = 'weekly-toc-label';
-      label.textContent = text;
-      bar.className = 'weekly-toc-bar';
-      link.append(label, bar);
-      item.append(link);
-      weeklyTocList.append(item);
-      return { heading, link };
-    });
-
-    weeklyToc.hidden = false;
-
-    const clearHover = () => {
-      tocItems.forEach(({ link }) => delete link.dataset.hovered);
-    };
-    const setRailState = (state: 'scroll' | 'hover') => {
-      weeklyToc.dataset.state = state;
-    };
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let waveFrame = 0;
-    let pendingWaveY = 0;
-    const clearWave = () => {
-      if (waveFrame) cancelAnimationFrame(waveFrame);
-      waveFrame = 0;
-      tocItems.forEach(({ link }) => link.style.setProperty('--toc-wave', '0'));
-    };
-    const applyWave = (clientY: number) => {
-      if (reduceMotion) return;
-      const radius = 72;
-      tocItems.forEach(({ link }) => {
-        const rect = link.getBoundingClientRect();
-        const distance = Math.abs(clientY - (rect.top + rect.height / 2));
-        const wave = Math.max(0, 1 - distance / radius);
-        link.style.setProperty('--toc-wave', wave.toFixed(3));
-      });
-    };
-    const setWave = (clientY: number) => {
-      if (reduceMotion) return;
-      pendingWaveY = clientY;
-      if (waveFrame) return;
-      waveFrame = requestAnimationFrame(() => {
-        waveFrame = 0;
-        applyWave(pendingWaveY);
-      });
-    };
-    const setWaveAtIndex = (index: number) => {
-      if (reduceMotion) return;
-      const rect = tocItems[index]?.link.getBoundingClientRect();
-      if (rect) applyWave(rect.top + rect.height / 2);
-    };
-
-    weeklyTocList.addEventListener('pointerenter', () => setRailState('hover'));
-    weeklyTocList.addEventListener('pointermove', (event) => {
-      if (event.pointerType !== 'touch') setWave(event.clientY);
-    });
-    weeklyTocList.addEventListener('pointerleave', () => {
-      clearHover();
-      clearWave();
-      setRailState('scroll');
-    });
-    tocItems.forEach(({ link }, index) => {
-      link.addEventListener('pointerenter', () => {
-        link.dataset.hovered = 'true';
-      });
-      link.addEventListener('pointerleave', () => {
-        delete link.dataset.hovered;
-      });
-      link.addEventListener('focus', () => {
-        setRailState('hover');
-        link.dataset.hovered = 'true';
-        setWaveAtIndex(index);
-      });
-      link.addEventListener('blur', () => {
-        delete link.dataset.hovered;
-        if (!weeklyTocInner?.matches(':focus-within')) {
-          clearWave();
-          setRailState('scroll');
-        }
-      });
-      link.addEventListener('click', () => {
-        const track = (window as any).trackEvent;
-        if (typeof track === 'function') {
-          track('weekly-toc-click', {
-            id: weeklyToc?.dataset.id ?? '',
-            issue: weeklyToc?.dataset.issue ?? '',
-            level: link.dataset.level || '',
-          });
-        }
-      });
+  // 目录行是构建期渲染的（无 JS 也能展开、能跳），这里只把「同一小节的三份锚点」聚成一组，
+  // 供当前节跟踪统一打 aria-current：gutter 刻度 / 索引卡行 / 折叠襟行。
+  if (weeklyHeadings.length > 0) {
+    const tocRows = weeklyHeadings.map((heading) => ({ heading, links: [] as HTMLAnchorElement[] }));
+    // 一次遍历建 href → 组 的映射，不用把 id 拼进选择器（标题 id 来自 slug，理论上可能带引号 /
+    // 反斜杠，拼错就是一个 SyntaxError 把整块脚本带进沟里）
+    const rowsByHash = new Map(tocRows.map((row) => [`#${row.heading.id}`, row.links]));
+    document.querySelectorAll<HTMLAnchorElement>('a[data-level]').forEach((link) => {
+      rowsByHash.get(link.getAttribute('href') ?? '')?.push(link);
     });
 
     const setActive = (heading: HTMLElement) => {
-      tocItems.forEach(({ heading: itemHeading, link }) => {
-        if (itemHeading === heading) link.setAttribute('aria-current', 'location');
-        else link.removeAttribute('aria-current');
+      tocRows.forEach(({ heading: rowHeading, links }) => {
+        const isCurrent = rowHeading === heading;
+        links.forEach((link) => {
+          if (isCurrent) link.setAttribute('aria-current', 'location');
+          else link.removeAttribute('aria-current');
+        });
       });
     };
 
@@ -1275,55 +1343,31 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     );
     weeklyHeadings.forEach((heading) => observer.observe(heading));
 
-    // 移动端目录面板：从 tocItems 渲染，点击跳锚点后关闭
-    const dirToggle = document.querySelector<HTMLButtonElement>('[data-toc-toggle]');
-    const dirPanel = document.querySelector<HTMLElement>('#weekly-dir-panel');
-    const dirList = document.querySelector<HTMLOListElement>('#weekly-dir-list');
-    const trackTocClick = (level: string) => {
-      const track = (window as any).trackEvent;
-      if (typeof track === 'function') {
-        track('weekly-toc-click', {
-          id: weeklyToc?.dataset.id ?? '',
-          issue: weeklyToc?.dataset.issue ?? '',
-          level,
-        });
-      }
+    // 埋点与折叠襟行为走委托：条目是服务端渲染的，不逐行绑监听。
+    // 折叠襟里的链接点击后收起襟页，免得挡住刚落位的正文（刻度与索引卡不动，它们是悬停驱动的）
+    const onTocClick = (event: Event) => {
+      const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a[data-level]');
+      if (!link || !weeklyToc?.contains(link) && !weeklyContents?.contains(link)) return;
+      trackTocClick(link.dataset.level ?? '');
+      if (weeklyContents?.contains(link)) weeklyContents.open = false;
     };
-    if (dirToggle && dirPanel && dirList) {
-      dirToggle.addEventListener('click', () => {
-        trackTocClick('panel-open');
-        dirList.innerHTML = '';
-        tocItems.forEach(({ link, heading }) => {
-          const li = document.createElement('li');
-          li.className = 'weekly-dir-item';
-          if (link.hasAttribute('aria-current')) li.classList.add('is-current');
-          const a = document.createElement('a');
-          a.href = link.getAttribute('href') || `#${heading.id}`;
-          a.textContent = link.getAttribute('aria-label') || '';
-          a.dataset.level = link.dataset.level || '';
-          li.append(a);
-          dirList.append(li);
-        });
-        dirPanel.hidden = false;
-      });
-      dirList.addEventListener('click', (event) => {
-        const target = event.target as HTMLElement;
-        const item = target.closest<HTMLElement>('.weekly-dir-item a');
-        if (item) trackTocClick(item.dataset.level || 'panel-item');
-        dirPanel.hidden = true;
-      });
-      document.querySelector('[data-dir-close]')?.addEventListener('click', () => {
-        dirPanel.hidden = true;
-      });
-    }
-  }
+    weeklyToc?.addEventListener('click', onTocClick);
+    weeklyContents?.addEventListener('click', onTocClick);
 
-  // 无小标题：右侧轨道没有内容可挂，保持隐藏；悬浮目录按钮也一并隐藏（只留 AI 辅助），
-  // 并在 body 上留标记，供 CSS 把返回顶部下移一格（链上不留空洞）
-  if (weeklyHeadings.length === 0) {
-    const dirToggleButton = document.querySelector<HTMLElement>('[data-toc-toggle]');
-    if (dirToggleButton) dirToggleButton.hidden = true;
-    document.body.classList.add('weekly-no-toc');
+    // 折叠襟展开时把当前节滚进列表视野（只滚列表，不带动整页跳）
+    weeklyContents?.addEventListener('toggle', () => {
+      if (!weeklyContents.open || !weeklyContentsList) return;
+      const current = weeklyContentsList.querySelector<HTMLElement>('[aria-current="location"]');
+      if (!current) return;
+      const listRect = weeklyContentsList.getBoundingClientRect();
+      const rowTop = current.getBoundingClientRect().top - listRect.top + weeklyContentsList.scrollTop;
+      weeklyContentsList.scrollTop = Math.max(
+        0,
+        rowTop - weeklyContentsList.clientHeight / 2 + current.offsetHeight / 2,
+      );
+    });
+
+    // 索引卡的视口钳制是纯 CSS 的（见 .weekly-toc-cardwrap 的 --toc-shift），不在这里实测
   }
 
   // 悬浮工具组：滚动进入正文后淡入（与返回顶部同阈值 400），不自动淡出

@@ -135,7 +135,15 @@ export const zh = {
     next: '下一期',
     home: '周刊首页',
     history: '历史期刊',
+    // 正文目录导航：PC 是 read-in gutter 的刻度轴 + 悬停滑出的索引卡，移动端是封面顶部的折叠襟。
+    // CONTENTS 是那一块的器件词（单列在目录卡头 / 襟头），属于设计元素但与栏标题同排，故仍走 i18n。
     toc: '文章目录',
+    tocEn: 'CONTENTS',
+    // 收起/展开前的 ↓ ↑ 取自等宽字体的 Pi 分片（U+2190–2199），不是图标
+    tocExpand: '↓ 展开',
+    tocCollapse: '↑ 收起',
+    // 折叠襟右端的条目数，{n} 为标题总数（h2+h3），由脚本回填
+    tocCount: '{n} 节',
     comments: '评论',
     commentsEn: 'Comments',
     commentsOff: '评论未开启或评论服务未配置。',
@@ -169,7 +177,6 @@ export const zh = {
     shareEmail: '邮件',
     shareCopyLink: '复制链接',
     issue: '第{n}期',
-    tocClose: 'CLOSE ×',
     // 文末版权块（左缘竖标目 COPYRIGHT 是档案器件词，直接写在模板里；这里只留正文标签。条款文本在 siteConfig.copyright）
     copyrightLabel: '版权声明 / 引用协议',
   },
