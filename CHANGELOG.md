@@ -2,6 +2,35 @@
 
 EchoGarden（echogarden-astro）的版本变更记录。版本号遵循语义化版本，git tag 与本文档段落一一对应。
 
+## 0.5.0 - 2026-10-21
+
+动态页与周刊详情页的两轮导航改版、动态置顶、字体全量自托管。**含配置层面的破坏性变更**（`siteConfig.fonts` 删除），升级前先看文末「升级提示」。
+
+### 新功能
+
+- **动态置顶**：Memos 实例侧把 memo 置顶（`pinned`）后，站点把它排到列表最前、卡片头加 `PINNED` 标记（图钉图形 + mono 10.5px，编号退 `--faint`）；置顶照常占展示条数额度（`limit`），被挤掉的是时间序里最旧的一条非置顶记录；排序口径为「置顶在前，其余按创建时间从新到旧」，页面与增量端点共用同一纯函数 `selectDisplaySet`
+- **动态页索引栏改版为「索引台」**：提示行常驻、标签选中态改短竖标；折叠淡出改缓入缓出
+- **首页 hero 目录末行「另一卷」留言入口**：留言（`CORR`）以卷号身份进目录，行尾 `↗` 预告离开本页；不做板块、不参与编号顺延，区分只用卷号 / 英文副标（`GUEST FILING`）/ 箭头，不加线
+- **周刊正文目录改版**：PC 是版心外 gutter 的竖向刻度轴（静止态发丝线 + 向右刻度，h2 长 / h3 短、当前节 accent 加长），悬停滑出索引卡；移动端是封面顶部的折叠襟（原生 `<details>`，默认收起）。目录在构建期渲染成静态 HTML，禁 JS 下锚点跳转照常；原先右下角的悬浮目录按钮与底部滑出面板删除，右下角只剩 AI 辅助 / 返回顶部 / 二维码
+- **字体全量自托管**：拉丁定稿 Plus Jakarta Sans（变量版 26.7 KB）+ 等宽 IBM Plex Mono 拆 Latin1 / Pi 两片（Pi 解锁 `U+2190–2199` 箭头区），字体随 `public/fonts/` 分发（含 OFL 授权），**全站零外部字体请求**；`siteConfig.fonts` 三态开关与 `Fonts` 类型随之删除
+- **CJK 栈改苹方打头**：macOS / iOS 落苹方，Windows 落雅黑，Linux 点名 `Noto Sans CJK SC`；拉丁跨平台一致，CJK 观感随平台变
+
+### 精修与修复
+
+- **accent 单语义收敛**：动态卡标签胶囊去 accent（改 hair 描边 + soft 字，accent 只留给同排编号）；Hero SPEC 状态圆点单点强调（`ONLINE` 退 soft）
+- **动态卡片精修**：卡头标签胶囊 10.5px 并继承卡片头；置顶标记移到编号右侧；日期与分类胶囊互换位置（日期上行卡头右端，胶囊下沉封底条左端）；封底条改为有内容才渲染；卡框归位 `--line`（卡内分隔仍 `--hair`）
+- **长文折叠**：淡出改为藏住切线（遮罩零点固定在裁剪边上方 1lh），修掉被横切字形的切口；折叠估算改走开了 `breaks` 的 marked 实例，逐行写的 memo 不再低估行数
+- **周刊列表**：行分隔改发丝线（顶部保留实线，与首页同构）；卡片描述统一 13px
+- **周刊详情页**：评论区内外边距对齐留言页
+- **Artalk 表情分组**：选中态下划线由 `box-shadow` 改 `border-bottom`（§2.4 禁止阴影）
+
+### 升级提示
+
+- **`siteConfig.fonts` 字段删除（破坏性）**：字体不再有外部依赖，配置里整段删掉（`mode` / `mirror` 及 `types/siteConfig.ts` 的 `Fonts` 同步删除）；沿用旧配置会在 `astro check` / 构建时报类型错误
+- **`src/styles/global.css` 新增四条 `@font-face`**：如果你 fork 后改过这份文件的字体声明，注意与自托管字体合并；字重可达集合由 `@font-face` 的 `font-weight` 区间唯一维护
+- **sans 字族 Mulish → Plus Jakarta Sans**：品牌名渲染宽度只宽 0.9%，Hero 字号系数无需重算；自备字体或换族时注意 `Layout.astro` 的 `latinPreload` 预加载路径要同步
+- **i18n key 变动**：新增 `moments.pinned`、`hero.otherVolume`、`weekly.toc` / `tocEn` / `tocExpand` / `tocCollapse` / `tocCount`；删除孤儿键 `weekly.tocClose`（自定义翻译时同步）
+
 ## 0.4.0 - 2026-10-15
 
 动态页第二次改版：版面收成单列卡片流、卡片头与记录栏换元数据、长文折叠落地。**含 i18n key 与配置字段变更**，升级前先看文末「升级提示」。
