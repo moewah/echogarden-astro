@@ -2,6 +2,32 @@
 
 EchoGarden（echogarden-astro）的版本变更记录。版本号遵循语义化版本，git tag 与本文档段落一一对应。
 
+## 0.6.0 - 2026-12-03
+
+影辑与子页的两轮设计语言改版：接触印样、卷宗状态与序章页头。无破坏性配置变更；含 i18n key 与内容 schema 变更，升级前先看文末「升级提示」。
+
+### 新功能
+
+- **影辑索引改「印样册架」**：一册 = 封面 + 本册最近 4 帧小样条 + 一行册级注记（作者 · 日期），不再是一张档案索引卡；末帧续接——整卷超过 5 帧时第 4 帧盖遮罩静默写「更多 →」，前三帧完整
+- **影辑详情页三段改版**：SELECTED 精选、CONTACT SHEET 整卷小样、FIELD NOTES 拍摄手记归位暗房工序语言；页底新增 AlbumRail 册架续接条（封面 + 册名 + 状态章 + 编号 / 帧数，最多 8 枚，超出收口到索引页）
+- **卷宗状态章**：专辑 schema 新增 `open` 字段（不填 = 封卷），页头与索引卡显示「未封 / 封卷」；新增 `Stamp` 戳记组件（方角、accent 描边、不旋转），精选层封面 / 高光改戳记形态
+- **MW-CAT 编号与展示顺序解耦**：编号按 `date` 升序分配（最早一册 = 001，新册接号，旧册不动），索引按 `date` 倒序陈列；同日并列按文件名字母序
+- **序章页头**：六类子页共用同一套几何——器件词方标 + 档案号定位行、kicker（期号 / 辑号）、状态章；圆形图标框退场；周刊详情页新增署名行（作者 · 日期）
+- **首页板块改版**：Projects 改台账形态、RemoteBlog 改期刊架（期刊行 = 期号 + 标题 + 日期）、Highlights 用接触印样小样
+- **子页收口**：留言页改索引卡、新增 `mat-frame` 卡纸衬框、404 卷终界标
+- **影辑详情页 JSON-LD 升级**：`ImageGallery` + 逐帧 `ImageObject`（挂 `#fig-N` 锚点、`contentLocation` / `creator`）；`WebPage` 实体改逐页 `@id`，导航实体挂站点根
+
+### 精修与修复
+
+- **状态章移出标题**：章不进 `h1` / `h2`，标题可访问名不再被状态字污染（读屏不再念「册名 未封」）
+- **RemoteBlog 摘要链路移除**：期刊架不再展示描述，`RemotePost.description`、正文纯文本化工具与条码图形随之删除（死代码清理）
+- **GitHub 最新条数 1 → 2**；mono 元数据字号按 2026-10-10 收敛表补齐（影辑详情页照片数据行 11.5px、标签带胶囊 10.5px）
+
+### 升级提示
+
+- **专辑 schema 新增 `open` 字段（可选）**：不填即封卷；想标「未封」的专辑在 frontmatter 加 `open: true`。照片 `note` 字段已删除，仍在用的 frontmatter 会被 Zod 校验拦下
+- **i18n key 变动**：新增 `photos.selected` / `contactSheet` / `sheetAside` / `coverMark` / `highlightMark` / `photographer` / `metaDate` / `metaLocation` / `metaFrames` / `selectedAside` / `more` / `statusOpen` / `statusSealed`、`photos.otherAlbums*`、`guestbook.index`、`projects.open`、`page.*En`；`RemotePost` 类型不再有 `description` 字段（自定义翻译时同步）
+
 ## 0.5.0 - 2026-10-21
 
 动态页与周刊详情页的两轮导航改版、动态置顶、字体全量自托管。**含配置层面的破坏性变更**（`siteConfig.fonts` 删除），升级前先看文末「升级提示」。
