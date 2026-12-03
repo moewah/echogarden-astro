@@ -1,0 +1,299 @@
+---
+// 秩序与回响 | EchoGarden | NEW
+// Repository: https://github.com/moewah/echogarden-astro.git
+// Copyright (c) EchoGarden (https://github.com/moewah/echogarden-astro)
+// Licensed under MIT
+
+// 接触印样条：摄影原生语言的核心组件。
+// 语义 = 一卷胶片的接触印样（contact sheet）——整卷小样一次看完，选中才放大。
+// 与 PLATES 图版卡的本质区别：图版卡是「每张一份档案」（等重 + 逐张元数据），
+// 印样条是「一卷是一个整体」（小样只有标题 / caption / 时间地点，其余元数据上移 / 集中）。
+//
+// 用法两种（都用 items 传入，差异在项的形状与 mode）：
+//   1. 详情页 mode="album"：items = photo + 册内 index + inSelected，
+//      selected 帧锚点回跳精选层，其余开灯箱
+//   2. 首页 Highlights mode="home"：items = photo + album + index，
+//      每帧整帧是链接跳对应影辑锚点
+//
+// 底带（2026-12-03 作者定）：静默只有标题 ↗ + 地点两行。
+// 时间与 caption 并进 hover 盖片：caption 在正中，时间戳是盖片底沿的落款——
+// hover 的语义就是「这一帧的更多」，而时间在页头 / 精选边注 / 专辑元数据里已出现三次。
+// 帧号 FIG.NNN 不再上小样，由灯箱与锚点承担。
+import PhotoImg from '@components/PhotoImg.astro';
+import { formatDate } from '@/utils/date';
+import type { Album, AlbumPhoto } from '@/utils/albums';
+
+// 详情页模式：册内照片 + 原始索引（用于 FIG 号与锚点）
+interface DetailItem {
+  photo: AlbumPhoto;
+  index: number;
+  inSelected: boolean;
+}
+// 首页模式：跨册高光，需要所属影辑信息做回跳链接
+interface HomeItem {
+  photo: AlbumPhoto;
+  album: Album;
+  index: number;
+}
+
+interface Props {
+  mode: 'album' | 'home';
+  items: DetailItem[] | HomeItem[];
+}
+
+const { mode, items } = Astro.props;
+---
+
+<div class="contact-sheet">
+  {
+    items.map((item) => {
+      const isHome = mode === 'home';
+      const homeItem = isHome ? (item as HomeItem) : null;
+      const detailItem = !isHome ? (item as DetailItem) : null;
+      const { photo } = item;
+
+      // 行为分流：
+      // 详情页精选帧 → 锚点回跳精选层（已整幅展开，不必再开灯箱）
+      // 详情页其余帧 → 灯箱 trigger（data-* 交给 utils/lightbox.ts）
+      // 首页所有帧 → 整帧链接跳影辑锚点
+      const href = isHome
+        ? `/photos/${homeItem!.album.id}/#fig-${item.index + 1}`
+        : detailItem!.inSelected
+          ? `#fig-${item.index + 1}`
+          : null;
+
+      const photoBlock = (
+        <div class="cs-ph img-ph img-ph--photo">
+          <PhotoImg
+            src={photo.src}
+            alt={photo.title}
+            loading="lazy"
+            width={600}
+            class="cs-img"
+            {...(!isHome && !detailItem!.inSelected
+              ? {
+                  'data-lightbox-trigger': true,
+                  // 本组件只在详情页开灯箱，分组固定 'album'（与 Lightbox 消费方对齐）
+                  'data-lightbox-group': 'album',
+                  'data-lightbox-title': photo.title,
+                  // 灯箱只收本层非精选帧，DOM 序数 ≠ 册内帧号——把帧号带上，
+                  // 灯箱 FIG 才与页面锚点 / 精选层 FIG 同号。
+                  'data-lightbox-no': item.index + 1,
+                  // 灯箱加载原图，不加载 600px 小样：本地图取 import 的原始文件
+                  // （content 目录里那份 jpg，Vite 原样发到 _astro/），远程 URL 原样。
+                  // 原图不参与构建压缩，也不产生新产物——点开才请求。
+                  'data-lightbox-src': typeof photo.src === 'string' ? photo.src : photo.src.src,
+                }
+              : {})}
+          />
+          {(photo.caption || photo.time) && (
+            <div class="cs-cap">
+              {photo.caption && <span class="cs-cap-text">{photo.caption}</span>}
+              {photo.time && <span class="cs-cap-time">{formatDate(photo.time)}</span>}
+            </div>
+          )}
+        </div>
+      );
+
+      const bandContent = (
+        <>
+          <div class="cs-title-row">
+            <div class="cs-title">{photo.title}</div>
+            <span class="cs-arrow" aria-hidden="true">↗</span>
+          </div>
+          {photo.location && <div class="cs-loc">{photo.location}</div>}
+        </>
+      );
+
+      // 有链接的帧保持 <a>（导航 / 锚点行为），不套 figure；其余帧是
+      // <figure> + <figcaption>。图与底带在两种形态下视觉一致，差别只在语义。
+      return href ? (
+        <a href={href} class="cs-frame">
+          {photoBlock}
+          <div class="cs-band">{bandContent}</div>
+        </a>
+      ) : (
+        <figure class="cs-frame" id={`fig-${item.index + 1}`}>
+          {photoBlock}
+          <figcaption class="cs-band">{bandContent}</figcaption>
+        </figure>
+      );
+    })
+  }
+</div>
+
+<style>
+  /* 印样条是一整片「小样集合」，单帧不该有档案卡那样的重量。
+     列数固定 4，末行不足整行时留空位（作者定 2026-11-28）——
+     印样是一卷胶片，空格就是没曝光的那几帧，不需要居中收拢。
+     条内帧数由调用方决定（首页 Highlights 传 featuredPhotos(albums, 8)），组件不截断。 */
+  .contact-sheet {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 1023px) {
+    .contact-sheet {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+  }
+  @media (max-width: 640px) {
+    .contact-sheet {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+  }
+
+  /* 帧：细发丝边，不是档案的 --line 实线。
+     印样条是一整片的「小样集合」，单帧不该有档案卡那样的重量——
+     边框只够分出「这一帧 vs 那一帧」，不够做成「一张卡」。 */
+  .cs-frame {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    /* grid 子项默认按 min-content 撑列，移动端两列会被标题 / 地点撑出容器；
+       归零后由标题与地点自己省略，列宽守住 1fr。 */
+    min-width: 0;
+    /* 锚点落位：索引页 / 精选帧的 #fig-N 指向本组件时，给固定顶栏让出高度
+       （与 .selected-item 同档），否则帧顶被顶栏压住。 */
+    scroll-margin-top: 100px;
+    border: 1px solid var(--hair);
+    background: var(--panel);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .cs-frame:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .cs-frame:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .cs-ph {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: var(--bg);
+    border-bottom: 1px solid var(--hair);
+  }
+  .cs-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* hover 盖片：caption 居中 + 时间戳落在盖片底沿（2026-12-03）。
+     纯 alpha 遮挡层（同 AGENTS §2.4 的功能层），照片在文字下方透出。 */
+  .cs-cap {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 14px;
+    background: color-mix(in srgb, var(--panel) 88%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .cs-cap-text {
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--ink);
+    text-align: center;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+  }
+  /* 时间戳：盖片底沿的落款，mono 10.5px 内容级元数据档，与底带字号一致。
+     没有 caption 的帧把它放到正中——孤零零一条日期贴在底边会读成残缺，
+     居中后它是「冲洗日期」而不是缺了一角。 */
+  .cs-cap-time {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 8px;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    color: var(--faint);
+  }
+  .cs-cap:not(:has(.cs-cap-text)) .cs-cap-time {
+    position: static;
+  }
+  .cs-ph:hover .cs-cap,
+  .cs-frame:focus-visible .cs-cap,
+  .cs-frame:focus-within .cs-cap {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cs-cap {
+      transition: none;
+    }
+  }
+
+  /* 底带：标题 ↗ → 地点。时间不在静默态。 */
+  .cs-band {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    padding: 7px 10px 10px;
+  }
+
+  /* 标题行：标题 + 行尾 ↗（改版前卡片同款，10.5px mono 跨模块出链标记）。
+     标题让位截断，箭头不被挤走。 */
+  .cs-title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  /* 标题：13px / 500 / --ink——帧的标签，不取列表标题 15px。只留一行。 */
+  .cs-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 0.2s;
+  }
+  .cs-arrow {
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--faint);
+    transition: color 0.2s;
+  }
+  .cs-frame:hover .cs-title {
+    color: var(--accent);
+  }
+  .cs-frame:hover .cs-arrow {
+    color: var(--accent);
+  }
+
+  /* 地点行：mono 10.5px 内容级元数据档，与标题留一段间距。
+     单行省略——2026-12-03 时间移入 hover 后，地点不再需要与时间同行，也不再竖排。 */
+  .cs-loc {
+    margin-top: 8px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    color: var(--faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+</style>

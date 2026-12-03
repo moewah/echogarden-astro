@@ -33,10 +33,12 @@ const tags = m.tags ?? [];
 const dateIso = m.date.replace(/\./g, '-');
 ---
 
-{/* 卡框走 --line（卡片面档：与首页 Highlights / RemoteBlog、影辑详情卡同一档）；
-    卡内的头 / 底分隔仍是 --hair 的行分隔——层级固定为「实线 = 边界 > 发丝线 = 行分隔」（AGENTS §1.1）。 */}
+{/* 卡框走 --hair（2026-11-27 随「目录化」降档：卡片是记录流里的行物件，
+    不是档案卡——panel 底 + 实线框会让每条碎碎念都占一格「展位」。
+    卡内的头 / 底分隔与外框同档发丝线，靠底色分层即可。
+    注意：.moment 的 hover 升 accent 边保留——那是「指到这条」的反馈，不是装帧重量。 */}
 <div
-  class="moment border border-[var(--line)] bg-[var(--panel)] transition-colors hover:border-[var(--accent)]"
+  class="moment border border-[var(--hair)] bg-[var(--panel)] transition-colors hover:border-[var(--accent)]"
   data-uid={m.uid}
   data-tags={JSON.stringify(m.tags ?? [])}
   data-time={m.createTime}

@@ -5,17 +5,17 @@
 // Licensed under MIT
 import SecHead from '@components/SecHead.astro';
 import EmptyState from '@components/EmptyState.astro';
-import PhotoImg from '@components/PhotoImg.astro';
+import ContactSheet from '@components/ContactSheet.astro';
 import { albumsConfig } from '@config/index';
 import { i18n } from '@i18n';
 import { sectionNo } from '@/utils/sections';
-import { formatDate } from '@/utils/date';
 import { getSortedAlbums, featuredPhotos } from '@/utils/albums';
 
 // 影辑关闭时不查 collection、不渲染板块；开启但零照片时渲染占位提示
 const albums = albumsConfig.enabled ? await getSortedAlbums() : [];
-const featured = featuredPhotos(albums);
-// 全部影辑入口的总量锚点：随开关联动（关闭时板块不渲染）
+// 跨册高光：印样条承载「全站影像索引」，上限 8。
+// 末行不足整行时留空位（印样是胶片，空格就是没曝光的帧），不居中收拢。
+const featured = featuredPhotos(albums, 8);
 const albumTotal = albums.length;
 ---
 
@@ -27,38 +27,11 @@ const albumTotal = albums.length;
 
         {
           featured.length > 0 ? (
-        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-[clamp(16px,2.5vw,28px)] reveal">
-          {featured.map(({ album, photo, index }) => (
-            <article class="group flex flex-col bg-[var(--panel)] border border-[var(--line)] transition-all duration-250 hover:border-[var(--accent)] hover:-translate-y-1">
-              <a
-                href={`/photos/${album.id}/#fig-${index + 1}`}
-                class="block flex-1"
-              >
-                <figure class="contents">
-                  <div class="aspect-[4/3] overflow-hidden bg-[var(--bg)] border-b border-[var(--hair)] img-ph img-ph--photo">
-                    <PhotoImg src={photo.src} alt={photo.title} loading="lazy" width={600} class="w-full h-full object-cover" />
-                  </div>
-                  <figcaption class="px-[18px] pt-4 pb-[18px]">
-                    <div class="flex justify-between items-baseline gap-3">
-                      <h3 class="text-[15px] font-semibold leading-[1.65]">{photo.title}</h3>
-                      <span class="font-mono text-[10.5px] text-[var(--faint)] group-hover:text-[var(--accent)] transition-colors">↗</span>
-                    </div>
-                    {photo.caption && (
-                      <p class="mt-1.5 text-[13px] leading-[1.8] text-[var(--soft)] line-clamp-2">{photo.caption}</p>
-                    )}
-                  </figcaption>
-                </figure>
-              </a>
-              <a
-                href={`/photos/${album.id}/`}
-                class="flex justify-between border-t border-dashed border-[var(--hair)] px-[18px] py-2.5 font-mono text-[10.5px] text-[var(--faint)] hover:text-[var(--accent)] transition-colors mt-auto"
-              >
-                <span>{album.data.title}</span>
-                {photo.time && <span>{formatDate(photo.time)}</span>}
-              </a>
-            </article>
-          ))}
-        </div>
+            <div class="reveal">
+              {/* 接触印样：跨册混排，每帧整帧链接跳对应影辑锚点（帧下标所属影辑名）。
+                  首页不开灯箱——首页是目录，看全幅是进了影辑之后的事。 */}
+              <ContactSheet mode="home" items={featured} />
+            </div>
           ) : (
             <EmptyState text={i18n.photos.emptyPhotos} />
           )
@@ -73,7 +46,6 @@ const albumTotal = albums.length;
           </a>
         </div>
       </div>
-
     </section>
   )
 }

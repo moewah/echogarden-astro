@@ -5,6 +5,7 @@
 // Licensed under MIT
 import SecHead from '@components/SecHead.astro';
 import OptImage from '@components/OptImage.astro';
+import Icon from '@components/Icon.astro';
 import { donationConfig, externalLinksConfig, siteConfig } from '@config/index';
 import { i18n } from '@i18n';
 import { sectionNo } from '@/utils/sections';
@@ -32,12 +33,7 @@ const afdianLinkAttrs = externalLinkAttrs(afdian?.url ?? '', siteConfig.site.url
             <div>
               <p class="text-[15px] leading-[1.8] text-[var(--soft)]">
                 {donationConfig.messageLead} <strong class="font-semibold border-b-2 border-[var(--accent)]">
-                  <svg class="inline-block w-[0.92em] h-[0.92em] align-[-0.12em] mr-[0.18em] text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M6 2v2"></path>
-                    <path d="M10 2v2"></path>
-                    <path d="M14 2v2"></path>
-                    <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"></path>
-                  </svg>
+                  <Icon name="coffee" class="inline-block w-[0.92em] h-[0.92em] align-[-0.12em] mr-[0.18em] text-[var(--accent)]" />
                   {donationConfig.messageCoffee}
                 </strong>
                 {donationConfig.messageTail}
@@ -88,7 +84,7 @@ const afdianLinkAttrs = externalLinkAttrs(afdian?.url ?? '', siteConfig.site.url
           {i18n.sponsor.stamp}
         </span>
         <p class="text-[clamp(19px,2.6vw,28px)] font-light leading-[1.9]">
-          {donationConfig.messageLead} <b class="font-semibold border-b-2 border-[var(--accent)]"><svg class="inline-block w-[0.92em] h-[0.92em] align-[-0.12em] mr-[0.18em] text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v2"></path><path d="M10 2v2"></path><path d="M14 2v2"></path><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"></path></svg>{donationConfig.messageCoffee}</b>{donationConfig.messageTail}
+          {donationConfig.messageLead} <b class="font-semibold border-b-2 border-[var(--accent)]"><Icon name="coffee" class="inline-block w-[0.92em] h-[0.92em] align-[-0.12em] mr-[0.18em] text-[var(--accent)]" />{donationConfig.messageCoffee}</b>{donationConfig.messageTail}
         </p>
         <a
           href={afdian?.url}

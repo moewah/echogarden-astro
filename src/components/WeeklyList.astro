@@ -28,11 +28,11 @@ const { posts, currentPage, totalPages } = Astro.props;
         <EmptyState text={i18n.weekly.empty} />
       ) : (
         <>
-          <div class="border-t border-[var(--line)]">
+          <div class="reveal">
             {posts.map((p, i) => (
               <a
                 href={`/weekly/${p.id}/`}
-                class="group grid items-center gap-x-8 gap-y-4 border-b border-[var(--hair)] py-6 md:grid-cols-[300px_1fr] md:py-7"
+                class="group grid items-center gap-x-8 gap-y-4 border-b border-[var(--hair)] py-6 md:grid-cols-[260px_1fr] md:py-7"
                 {...umamiEvent('weekly-click', { id: p.id, surface: 'index' })}
               >
                 <figure class="contents">
@@ -47,23 +47,22 @@ const { posts, currentPage, totalPages } = Astro.props;
                     />
                   </div>
                   <figcaption class="min-w-0">
+                    {/* 期号 · 日期一行在前，标题在后：目录的读法是「先定位哪一期，再看题目」。
+                        标题改 300 字重、22px——索引是一份目录，标题该像书名，
+                        不该像卡片标题（600 会让每行都变成一块「卡头」）。 */}
                     <div class="flex items-baseline gap-4 font-mono">
                       <span class="text-[12px] font-semibold tracking-[0.14em] text-[var(--accent)]">
                         {weeklyIssueLabel(p.data.issue)}
                       </span>
                       <span class="text-[10.5px] tracking-[0.08em] text-[var(--faint)]">{formatDate(p.data.date)}</span>
                     </div>
-                    <h2 class="mt-2.5 text-[20px] font-semibold leading-[1.4] transition-colors group-hover:text-[var(--accent)]">
+                    <h2 class="mt-2.5 text-[22px] font-light leading-[1.4] tracking-[0.02em] transition-colors group-hover:text-[var(--accent)]">
                       {p.data.title}
                     </h2>
-                    <p class="mt-2 text-[13px] leading-[1.8] text-[var(--soft)] line-clamp-3 md:line-clamp-2">{p.data.description}</p>
-                    {p.data.tags && p.data.tags.length > 0 && (
-                      <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10.5px] tracking-[0.1em] text-[var(--faint)]">
-                        {p.data.tags.map((t) => (
-                          <span># {t}</span>
-                        ))}
-                      </div>
-                    )}
+                    {/* 提要根据目录的职责收成两行：索引只回答「这期讲什么」，
+                        完整提要在详情页题头。标签不上索引——逐行 #tag 是详情页的元数据，
+                        放在目录里只会把每行撑高、抢掉标题的位置。 */}
+                    <p class="mt-2 text-[14px] font-light leading-[1.8] text-[var(--soft)] line-clamp-2">{p.data.description}</p>
                   </figcaption>
                 </figure>
               </a>

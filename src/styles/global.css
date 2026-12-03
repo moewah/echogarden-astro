@@ -91,6 +91,22 @@ body.has-wechat-qr {
   padding-inline: clamp(20px, 5vw, 60px);
 }
 
+/* 卡纸衬框（mat）：卡片自身的 --line 实线之外，再隔 5px 一道 --hair 发丝线。
+   outline 不占布局、随元素一起位移与滚动，所以不需要额外包一层容器。
+   那 5px 是纸面的衬边，不是第二个页框——页框只有 PageFrame（12px inset + 套准十字），二者不混用。
+   用在四处：留言归档单、影辑索引卡、影辑图版卡、首页高光定格卡。
+   可聚焦的整卡链接（影辑索引）聚焦时衬线转 accent：否则这条 utility 的 outline
+   会盖掉 base 层的 :focus-visible 焦点环，键盘用户就只剩一根 hair 线。 */
+@utility mat-frame {
+  outline: 1px solid var(--hair);
+  outline-offset: 5px;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 5px;
+  }
+}
+
 /* 纸面颗粒噪点覆盖层 */
 body::after {
   content: '';
@@ -127,7 +143,7 @@ body::after {
 
   /* 强调字重显式声明：UA 默认的 relative 关键字 bolder 在 400 上下文里取 700，
      而设计系统的强调档是 600（AGENTS 1.2）。自托管拉丁（Plus Jakarta Sans 200–800）自带 700，
-     不钉住就会出现同一行中英混排两种重量。
+     不钉住就会出现同一行中英混排两种重量（ROADMAP §J）。
      显式钉 600，声明集合 = 可达集合。 */
   strong,
   b {

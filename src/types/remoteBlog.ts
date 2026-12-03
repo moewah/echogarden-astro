@@ -2,7 +2,6 @@
 export interface RemotePost {
   code: string;
   title: string;
-  description: string;
   date: string;
   url: string;
 }

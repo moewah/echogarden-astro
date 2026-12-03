@@ -9,6 +9,7 @@ import { i18n } from '@i18n';
 import { getBreadcrumbs } from '@/utils/breadcrumbs';
 import { umamiEvent } from '@/utils/analytics';
 import PageFrame from '@components/PageFrame.astro';
+import Icon from '@components/Icon.astro';
 import SiteBackground from '@components/SiteBackground.astro';
 import ThemeToggle from '@components/ThemeToggle.astro';
 import BackToTop from '@components/BackToTop.astro';
@@ -26,6 +27,8 @@ interface Props {
   type?: string;
   /** 当前页面 WebPage 的 mainEntity；缺省指向 Person */
   mainEntity?: { '@id': string };
+  /** 页面代表图（封面帧等）的实体 @id；提供时写进 WebPage.primaryImageOfPage */
+  primaryImageOfPage?: string;
   /** 页面关键词，用于 <meta name="keywords"> */
   keywords?: string[];
   /** 页面 canonical；缺省使用当前页面 URL。 */
@@ -43,6 +46,7 @@ const {
   image,
   type = 'website',
   mainEntity: mainEntityProp,
+  primaryImageOfPage: primaryImageId,
   keywords,
   canonical,
   prev,
@@ -79,7 +83,8 @@ const siteUrl = siteConfig.site.url.replace(/\/?$/, '/');
 const pageUrl = Astro.url.href.replace(/\/?$/, '/');
 const websiteId = `${siteUrl}#website`;
 const personId = `${siteUrl}#person`;
-const webpageId = `${siteUrl}#webpage`;
+// WebPage 是「这一页」的实体，@id 必须随页面走；用站点根会退化成全站共用一个 WebPage。
+const webpageId = `${pageUrl}#webpage`;
 const mainEntity = mainEntityProp ?? { '@id': personId };
 const sameAs = elsewhereConfig
   .filter((p) => p.enabled !== false && !p.url.startsWith('mailto:'))
@@ -95,8 +100,11 @@ const navItems = [
   ...(memosConfig.pageEnabled ? [{ name: i18n.sections.moments.title, url: `${siteUrl}moments/` }] : []),
   { name: i18n.sections.guestbook.title, url: `${siteUrl}guestbook/` },
 ];
+// 导航是站点级实体，@id 固定挂在站点根下；子项不单独发 @id——
+// 没有任何实体引用它们，发了也是匿名引用的冗余。
 const siteNavigation = {
   '@type': 'SiteNavigationElement',
+  '@id': `${siteUrl}#sitenav`,
   name: '主导航',
   hasPart: navItems.map((item) => ({
     '@type': 'SiteNavigationElement',
@@ -161,6 +169,7 @@ const jsonLd = {
       description,
       isPartOf: { '@id': websiteId },
       mainEntity,
+      ...(primaryImageId ? { primaryImageOfPage: { '@id': primaryImageId } } : {}),
       dateModified: new Date().toISOString().split('T')[0],
     },
     siteNavigation,
@@ -310,15 +319,8 @@ const jsonLd = {
           {/* 汉堡 ↔ 关闭：图标切换由 aria-expanded 驱动（JS 已经在维护它），
               不另开一份 JS 状态——否则两处状态一旦不同步，图标就会骗人。 */}
           <button id="menu-toggle" type="button" aria-label={i18n.menu} aria-expanded="false" class="group md:hidden w-[34px] h-[34px] border border-[var(--hair)] bg-transparent text-[var(--ink)] grid place-items-center transition-all hover:border-[var(--accent)] hover:text-[var(--accent)] active:translate-y-[1px]">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="group-aria-expanded:hidden w-[15px] h-[15px]">
-              <path d="M4 7h16"></path>
-              <path d="M4 12h16"></path>
-              <path d="M4 17h16"></path>
-            </svg>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="hidden group-aria-expanded:block w-[15px] h-[15px]">
-              <path d="M6 6l12 12"></path>
-              <path d="M18 6l-12 12"></path>
-            </svg>
+            <Icon name="menu" class="group-aria-expanded:hidden w-[15px] h-[15px]" />
+            <Icon name="close" class="hidden group-aria-expanded:block w-[15px] h-[15px]" />
           </button>
         </div>
       </div>

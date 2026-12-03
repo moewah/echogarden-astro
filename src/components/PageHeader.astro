@@ -3,26 +3,70 @@
 // Repository: https://github.com/moewah/echogarden-astro.git
 // Copyright (c) EchoGarden (https://github.com/moewah/echogarden-astro)
 // Licensed under MIT
+
+import Stamp from '@components/Stamp.astro';
+
 interface Props {
   title: string;
-  tagline: string;
+  tagline?: string;
   no?: string;
+  en?: string;
+  kicker?: string;
+  // 标题右侧的状态戳记（卷宗状态等）；不传则不渲染，其余页面形态不变。
+  stamp?: string;
 }
-const { title, tagline, no } = Astro.props;
+const { title, tagline, no, en, kicker, stamp } = Astro.props;
 ---
 
+<!-- 页头（方案 07 · 序章）：六类子页共用同一套几何。
+     顶行是定位行——器件词前一枚 8px 方标（左）／档案号（右）；方标在索引页占本视图唯一的 accent，
+     详情页将它让给 kicker（期号 / 辑号），自己退为 faint。右侧圆形图标框已退场：
+     它是六页高矮不一的根源，且不承载信息。底部分隔线仍由页头自己收束，与内容区不留双线。 -->
 <section class="pt-[70px]">
   <div class="wrap pt-[clamp(20px,4vh,44px)]">
     {
-      no && (
-        <p class="font-mono text-[11.5px] tracking-[0.14em] text-[var(--soft)]">{no}</p>
+      (en || no) && (
+        <div class="flex items-baseline justify-between gap-4 font-mono">
+          {en && (
+            <p class="hidden items-center gap-2.5 text-[10.5px] tracking-[0.2em] text-[var(--faint)] sm:flex">
+              <span
+                class:list={[
+                  'h-2 w-2 shrink-0',
+                  kicker ? 'bg-[var(--faint)]' : 'bg-[var(--accent)]',
+                ]}
+                aria-hidden="true"
+              />
+              {en}
+            </p>
+          )}
+          {no && (
+            <p class="shrink-0 text-[11.5px] tracking-[0.14em] text-[var(--soft)]">{no}</p>
+          )}
+        </div>
       )
     }
-    <div class="flex justify-between items-start gap-6 mt-[clamp(28px,6vh,72px)]">
-      <div>
-        <h1 class="text-[clamp(32px,5vw,52px)] font-light tracking-[0.04em] leading-none">{title}</h1>
-        <p class="mt-3 font-mono text-[11.5px] tracking-[0.12em] text-[var(--faint)]">{tagline}</p>
+    <div class="mt-[clamp(28px,6vh,72px)]">
+      {kicker && <p class="font-mono text-[12px] font-semibold tracking-[0.12em] text-[var(--accent)]">{kicker}</p>}
+      {/* 章与标题同排但不同元素：h1 只装标题文本。
+          章若进 h1，会被算进标题的可访问名（读屏念成「册名 未封」），
+          H 标签的语义也会被状态字污染；aria-hidden 又不该用——
+          那等于把「这卷还在生长」这个信息对读屏用户藏起来。 */}
+      <div
+        class:list={[
+          'flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5',
+          kicker && 'mt-4',
+        ]}
+      >
+        <h1 class="text-balance text-[clamp(32px,5vw,52px)] font-light leading-[1.15] tracking-[0.04em]">
+          {title}
+        </h1>
+        {stamp && <Stamp text={stamp} />}
       </div>
+      {
+        tagline && (
+          <p class="mt-3.5 font-mono text-[11.5px] tracking-[0.12em] text-[var(--faint)]">{tagline}</p>
+        )
+      }
       <slot />
     </div>
     <div class="mt-16 border-b border-[var(--line)]"></div>

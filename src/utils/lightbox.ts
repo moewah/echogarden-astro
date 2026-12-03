@@ -9,6 +9,9 @@ interface LightboxItem {
   src: string;
   alt: string;
   title: string;
+  // 页面上的帧号（如影辑的 fig-N）。灯箱只收部分帧时，按 DOM 序数会与页面 FIG 号错位，
+  // 所以 trigger 有 data-lightbox-no 就用它，没有（周刊 / 动态等）才退回 DOM 序数。
+  no?: number;
 }
 
 function triggerImage(trigger: HTMLElement): HTMLImageElement | null {
@@ -18,7 +21,7 @@ function triggerImage(trigger: HTMLElement): HTMLImageElement | null {
 function collectItems(group: string): LightboxItem[] {
   return [...document.querySelectorAll<HTMLElement>('[data-lightbox-trigger]')]
     .filter((trigger) => (trigger.dataset.lightboxGroup || 'default') === group)
-    .map((trigger) => {
+    .map((trigger): LightboxItem | null => {
       const image = triggerImage(trigger);
       if (!image) return null;
       return {
@@ -27,6 +30,7 @@ function collectItems(group: string): LightboxItem[] {
         src: trigger.dataset.lightboxSrc || image.currentSrc || image.src,
         alt: image.alt,
         title: trigger.dataset.lightboxTitle || '',
+        no: trigger.dataset.lightboxNo ? Number(trigger.dataset.lightboxNo) : undefined,
       };
     })
     .filter((item): item is LightboxItem => item !== null && item.src !== '');
@@ -200,7 +204,7 @@ export function setupLightbox(root: HTMLElement): void {
     // 同 URL 不重设 src：避免重复加载（动态图重播/闪烁）
     if (image.src !== item.src) image.src = item.src;
     image.alt = item.alt;
-    number.textContent = `FIG.${String(index + 1).padStart(digits, '0')}`;
+    number.textContent = `FIG.${String(item.no ?? index + 1).padStart(digits, '0')}`;
     title.textContent = item.title;
     title.hidden = item.title === '';
     count.textContent = `${index + 1} / ${items.length}`;

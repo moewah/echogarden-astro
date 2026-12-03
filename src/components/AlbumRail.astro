@@ -1,0 +1,182 @@
+---
+// 秩序与回响 | EchoGarden | NEW
+// Repository: https://github.com/moewah/echogarden-astro.git
+// Copyright (c) EchoGarden (https://github.com/moewah/echogarden-astro)
+// Licensed under MIT
+
+// 册架续接条：影辑详情页页底的跨册导航。
+// 语义是「读完一卷，从架上再取一卷」——影辑之间没有连载关系，
+// 所以不用「上一辑 / 下一辑」，用并列的册架。
+// 形态复用索引页的小样语言：封面 + 册名 + 状态章 + 号 / 帧数；
+// 不开灯箱——它们是把人送去另一卷的导航，不是本册的展品。
+// 语义上是一组导航（nav + 带名的地标），因此不加 figure/figcaption：
+// figure 意味着「正文引用的图版 + 说明」，会把册名读成某张图的 caption。
+import PhotoImg from '@components/PhotoImg.astro';
+import Stamp from '@components/Stamp.astro';
+import { i18n } from '@i18n';
+import { umamiEvent } from '@/utils/analytics';
+import { albumCover, type Album } from '@/utils/albums';
+
+interface Props {
+  albums: Album[];
+  codes: Map<string, string>;
+  currentId: string;
+}
+
+const { albums, codes, currentId } = Astro.props;
+
+// 收口（作者定）：这条是「给一条继续读的路」，不是全量目录——PC 最多两行、移动端最多四行。
+// 其他册超过 8 枚时只列前 7 枚，第 8 枚是「更多 →」遮罩帧，指向 /photos/ 全量册架。
+// 索引页末帧续接同款语言，两处读法一致。
+const MAX = 8;
+const capped = albums.length > MAX;
+const shown = capped ? albums.slice(0, MAX - 1) : albums;
+const moreAlbum = capped ? albums[MAX - 1] : undefined;
+---
+
+<nav class="album-rail" aria-label={i18n.photos.otherAlbums}>
+  {
+    shown.map((item) => {
+      const cover = albumCover(item);
+      return (
+        <a
+          class="rail-entry"
+          href={`/photos/${item.id}/`}
+          {...umamiEvent('album-rail', { from: currentId, to: item.id })}
+        >
+          <div class="rail-cover img-ph img-ph--photo">
+            {cover && (
+              <PhotoImg src={cover.src} alt={cover.title} loading="lazy" width={600} class="rail-img" />
+            )}
+          </div>
+          <span class="rail-band">
+            <span class="rail-name">{item.data.title}</span>
+            <Stamp text={item.data.open ? i18n.photos.statusOpen : i18n.photos.statusSealed} />
+          </span>
+          <span class="rail-meta">
+            <span class="rail-code">{codes.get(item.id)}</span>
+            <span class="rail-count">{i18n.photos.count.replace('{n}', String(item.data.photos.length))}</span>
+          </span>
+        </a>
+      );
+    })
+  }
+  {moreAlbum && (
+    <a
+      class="rail-entry"
+      href="/photos/"
+      aria-label={i18n.photos.otherAlbumsMoreLabel.replace('{n}', String(albums.length + 1))}
+      {...umamiEvent('album-rail', { from: currentId, to: 'photos-index' })}
+    >
+      <div class="rail-cover img-ph img-ph--photo rail-more">
+        {albumCover(moreAlbum) && (
+          <PhotoImg
+            src={albumCover(moreAlbum)!.src}
+            alt={albumCover(moreAlbum)!.title}
+            loading="lazy"
+            width={600}
+            class="rail-img"
+          />
+        )}
+        <span class="rail-more-veil">{i18n.photos.more}</span>
+      </div>
+    </a>
+  )}
+</nav>
+
+<style>
+  /* 四列：册数少时右侧留空位（册架本身就是并列的，不需要居中收拢）。
+     2 列在移动端——不引入横向滚动，横滚在档案纸面语言里没有先例。 */
+  .album-rail {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: clamp(12px, 2vw, 18px);
+  }
+  @media (max-width: 768px) {
+    .album-rail {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+  .rail-entry {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+  .rail-cover {
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border: 1px solid var(--hair);
+    background: var(--bg);
+    transition: border-color 0.2s;
+  }
+  .rail-entry:hover .rail-cover,
+  .rail-entry:focus-visible .rail-cover {
+    border-color: var(--accent);
+  }
+  .rail-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* 册名靠左、章贴该行最右侧，与详情页页头、索引卡册名行同一构型；
+     窄列放不下时章换到下一行，仍贴右——不缩章、不叠字。 */
+  .rail-band {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-top: 8px;
+  }
+  .rail-name {
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    transition: color 0.2s;
+  }
+  .rail-entry:hover .rail-name,
+  .rail-entry:focus-visible .rail-name {
+    color: var(--accent);
+  }
+  /* 档号在左、帧数在右——与索引页封面顶栏同一构型；
+     也让帧数与上方状态章共用一条右对齐线，四枚卡片的右缘形成可扫读的列。 */
+  /* 末帧续接遮罩：照片原样保留，整帧压一层 panel 半透明（纯 alpha 功能层，
+     同索引页 strip-more / AGENTS §2.4），遮罩上的「更多 →」静默可见。 */
+  .rail-more {
+    position: relative;
+  }
+  .rail-more-veil {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--panel) 84%, transparent);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--ink);
+    transition: color 0.2s;
+  }
+  .rail-entry:hover .rail-more-veil,
+  .rail-entry:focus-visible .rail-more-veil {
+    color: var(--accent);
+  }
+
+  .rail-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 2px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    color: var(--faint);
+  }
+  .rail-code {
+    font-weight: 600;
+    color: var(--accent);
+  }
+</style>

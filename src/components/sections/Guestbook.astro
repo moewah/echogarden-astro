@@ -14,33 +14,33 @@ const artalkVersionStatus = await getArtalkVersionStatus();
 <section id="guestbook">
   <div class="wrap">
     <div id="gb-grid" class="grid md:grid-cols-[3fr_5fr] gap-6 md:gap-8 items-start">
-      <div id="gb-side" class="flex flex-col gap-6 md:gap-8">
-        <div class="border border-[var(--line)] bg-[var(--panel)] reveal">
-          <div class="border-b border-[var(--line)] px-5 py-3">
-            <span class="font-mono text-[10.5px] tracking-[0.3em] text-[var(--faint)] uppercase">{i18n.guestbook.rules}</span>
-          </div>
-          <div class="px-5 py-4">
-            <p class="text-[13.5px] leading-[1.85] text-[var(--soft)]">{guestbookConfig.notice}</p>
-          </div>
+      {/* 索引卡：一个外框装两段（须知 / 回音），段间只留发丝线。
+          头条是索引台表头（实线收口、faint 小字），段标题 11.5 accent 属字段行档；
+          正文与表单卡同档（13.5 / 1.85 / soft）。吸顶仍由 #gb-side 承担。 */}
+      <aside id="gb-side" class="border border-[var(--line)] bg-[var(--panel)] reveal">
+        <div class="flex items-center border-b border-[var(--line)] px-5 py-3.5">
+          <span class="font-mono text-[10.5px] tracking-[0.3em] text-[var(--faint)] uppercase">{i18n.guestbook.index}</span>
         </div>
 
-        <div class="border border-[var(--accent)] bg-[var(--panel)] reveal" style="animation-delay: 80ms">
-          <div class="flex justify-between items-center border-b border-[var(--accent)] px-5 py-3">
-            <span class="font-mono text-[10.5px] tracking-[0.3em] text-[var(--accent)] uppercase">{i18n.guestbook.echo}</span>
-            <span class="font-mono text-[10px] tracking-[0.2em] text-[var(--accent)] opacity-70">◈</span>
-          </div>
-          <div class="px-5 py-4">
-            <p class="text-[13.5px] leading-[1.85] text-[var(--soft)]">{guestbookConfig.echo}</p>
-          </div>
-        </div>
-      </div>
+        <section class="px-5 py-4">
+          <h2 class="font-mono text-[11.5px] font-medium tracking-[0.14em] text-[var(--accent)]">{i18n.guestbook.rules}</h2>
+          <p class="mt-2 text-[13.5px] leading-[1.85] text-[var(--soft)]">{guestbookConfig.notice}</p>
+        </section>
 
-      <div class="md:col-start-2 border border-[var(--line)] outline outline-1 outline-[var(--hair)] outline-offset-[5px] bg-[var(--panel)]">
+        <section class="border-t border-[var(--hair)] px-5 py-4">
+          <h2 class="font-mono text-[11.5px] font-medium tracking-[0.14em] text-[var(--accent)]">{i18n.guestbook.echo}</h2>
+          <p class="mt-2 text-[13.5px] leading-[1.85] text-[var(--soft)]">{guestbookConfig.echo}</p>
+        </section>
+      </aside>
+
+      <div class="md:col-start-2 border border-[var(--line)] mat-frame bg-[var(--panel)]">
         <div class="flex justify-between items-center px-5 py-3.5 border-b border-[var(--line)]">
           <span class="font-mono text-[10.5px] tracking-[0.3em] text-[var(--faint)] uppercase">{i18n.guestbook.filing}</span>
           <span class="font-mono text-[10.5px] text-[var(--accent)]">{i18n.guestbook.form}</span>
         </div>
 
+        <!-- 横向内衬只由这一层提供（px-5）：Artalk 自身左右内距归零后，
+             编辑器字段行与卡头文字才落在同一条内边线上 -->
         <div class="px-5 py-6">
           {
             artalkVersionStatus === 'ready' ? (

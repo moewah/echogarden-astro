@@ -8,20 +8,23 @@ import EmptyState from '@components/EmptyState.astro';
 import { remoteBlogConfig, type RemotePost } from '@config/index';
 import { i18n } from '@i18n';
 import { sectionNo } from '@/utils/sections';
-import { fetchRemotePosts, barcodeRects } from '@/utils/remoteBlog';
+import { fetchRemotePosts } from '@/utils/remoteBlog';
 
 // 外部博客 RSS 板块：独立开关(remoteBlogConfig.enabled)，与本地周刊并存互不干扰。
-// 拉取失败返回 null → 板块降级空态（方案 B，无兜底数据）。
+// 拉取失败返回 null → 板块降级空态（方案 B：无兜底数据）。
 const posts: RemotePost[] | null = remoteBlogConfig.enabled
   ? await fetchRemotePosts()
   : [];
 
-// 服务端随机一次:初始展示的 4 篇(避免客户端闪烁)
+// 期刊架（2026-11-28）：由 4 张等高卡改为一行一期。
+// 每期一行 = 期号 / 标题 / 日期；行尾的条码封签 + 域名已撤（每行重复同一域名是噪音）。
+// 「换一批」保留（2026-11-28 作者）：poolSize 拉 12 条，每次展示其中 6 条，
+// 初筛在构建期随机一次避免客户端闪烁，点击按钮在池内重抽 6 条（只切换 hidden，不重排）。
+const SHOWN = 6;
+const pool: RemotePost[] = posts ?? [];
 const initialIdx = new Set(
-  (posts ?? []).map((_, i) => i).sort(() => Math.random() - 0.5).slice(0, 4)
+  pool.map((_, i) => i).sort(() => Math.random() - 0.5).slice(0, SHOWN)
 );
-// 条码封签下的来源域名（从 config 取，不硬编码）
-const remoteBlogDomain = new URL(remoteBlogConfig.url).host;
 ---
 
 {
@@ -30,56 +33,29 @@ const remoteBlogDomain = new URL(remoteBlogConfig.url).host;
       <div class="wrap">
         <SecHead no={sectionNo.remoteBlog} title={i18n.sections.remoteBlog.title} en={i18n.sections.remoteBlog.en} />
 
-        <!-- 卡高构成：摘要 line-clamp-3 + min-h-[3lh] 钉 3 行保留区，
-             保留空行与卡底剩余空间连成一片，读作文字下方的空当；标题不配保留区（那会把空当
-             嵌进摘要顶部）。卡下限 256px = pt20 + meta16 + mb14 + 标题2行52.8 + mt10 +
-             摘要3行72.2 + 封签51.5 + pb16——盖住最坏构图后全版跨排等高；字号或行高改动需同步重算 -->
-        <div id="remote-blog-grid" class="grid md:grid-cols-2 gap-[clamp(16px,2.5vw,28px)] reveal">
-          {posts === null ? (
-            <div class="md:col-span-2">
-              <EmptyState text={i18n.remoteBlog.loadFailed} />
-            </div>
-          ) : (
-          posts.map((post, idx) => {
-            const barcode = barcodeRects(post.code);
-            return (
-            <a
-              href={post.url}
-              target="_blank"
-              rel="noopener"
-              class="post-card group flex flex-col min-h-[256px] bg-[var(--panel)] border border-[var(--line)] px-5 pt-5 pb-4 transition-all duration-250 hover:border-[var(--accent)] hover:-translate-y-1"
-              data-post
-              style={initialIdx.has(idx) ? undefined : 'display:none'}
-            >
-              <div class="flex justify-between items-baseline font-mono text-[10.5px] tracking-[0.14em] text-[var(--faint)] mb-3.5">
-                <span class="text-[var(--accent)] font-semibold px-1 -ml-1 transition-colors group-hover:bg-[var(--accent)] group-hover:text-[var(--bg)]">{post.code}</span>
-                <span>{post.date}</span>
-              </div>
-              <h3 class="text-[16px] font-medium leading-[1.65] line-clamp-2 transition-colors group-hover:text-[var(--accent)]">
-                {post.title}
-              </h3>
-              <p class="mt-2.5 text-[13px] leading-[1.85] text-[var(--soft)] line-clamp-3 min-h-[3lh]">{post.description}</p>
-              <div class="mt-auto pt-[18px] flex items-end justify-between gap-3">
-                <span class="font-mono text-[10.5px] tracking-[0.14em] text-[var(--faint)] transition-colors group-hover:text-[var(--accent)]" aria-hidden="true">{i18n.remoteBlog.read}</span>
-                <div class="flex flex-col items-end gap-1">
-                  <!-- 封签定尺 72×16：viewBox 宽随编号变（实测 30-34），默认 xMidYMid meet 会
-                       按 1:1 绘制、居中于 72px 框——条码便随编号漂宽且不与域名齐右；
-                       preserveAspectRatio="none" 让码面恒占满 72×16 -->
-                  <svg class="barcode" viewBox={`0 0 ${barcode.width} 16`} width="72" height="16" preserveAspectRatio="none" aria-hidden="true">
-                    {barcode.rects.map((r) => <rect x={r.x} y="0" width={r.w} height="16"></rect>)}
-                  </svg>
-                  <span class="font-mono text-[10.5px] tracking-[0.08em] text-[var(--faint)]">{remoteBlogDomain}</span>
-                </div>
-              </div>
-            </a>
-            );
-          })
-          )}
-        </div>
+        {posts === null ? (
+          <EmptyState text={i18n.remoteBlog.loadFailed} />
+        ) : (
+          <div id="remote-blog-list" class="reveal" data-shown={SHOWN}>
+            {pool.map((post, idx) => (
+              <a
+                href={post.url}
+                target="_blank"
+                rel="noopener"
+                class="issue-row"
+                hidden={!initialIdx.has(idx)}
+              >
+                <span class="issue-code">{post.code}</span>
+                <span class="issue-title">{post.title}</span>
+                <span class="issue-date">{post.date}</span>
+              </a>
+            ))}
+          </div>
+        )}
 
         <div class="flex items-center mt-6 reveal">
           {
-            posts !== null && (
+            pool.length > SHOWN && (
               <button
                 type="button"
                 id="remote-blog-shuffle"
@@ -104,27 +80,104 @@ const remoteBlogDomain = new URL(remoteBlogConfig.url).host;
 }
 
 <script>
-  const postCards = [...document.querySelectorAll<HTMLElement>('#remote-blog-grid .post-card')];
+  // 「换一批」：在池内重抽 N 条，只切换 hidden。行序保持 feed 顺序，不重排 DOM。
+  const list = document.getElementById('remote-blog-list');
   const shuffleBtn = document.getElementById('remote-blog-shuffle');
-  if (postCards.length > 4 && shuffleBtn) {
+  if (list && shuffleBtn) {
+    const rows = [...list.querySelectorAll<HTMLElement>('.issue-row')];
+    const per = Number(list.dataset.shown) || 6;
     shuffleBtn.addEventListener('click', () => {
-      const picked = [...postCards].sort(() => Math.random() - 0.5).slice(0, 4);
-      postCards.forEach((c) => {
-        c.style.display = picked.includes(c) ? '' : 'none';
+      const picked = new Set([...rows].sort(() => Math.random() - 0.5).slice(0, per));
+      rows.forEach((row) => {
+        row.hidden = !picked.has(row);
       });
     });
-  } else if (shuffleBtn) {
-    shuffleBtn.style.display = 'none';
   }
 </script>
 
 <style>
-  /* 条码封签：faint 静默，卡片悬停时随编号一起升 accent（BARCODE 器件的状态语言） */
-  .barcode rect {
-    fill: var(--faint);
-    transition: fill 0.2s;
+  /* 期刊架：一期一行，行线即架板。没有卡片、没有摘要、没有保留区——
+     读者靠标题决定点不点，三行截断的摘要从来不参与决策。
+     架顶不补线：SecHead 自己有一条 rule，两条相隔 60 余像素会读成双重边框。 */
+  /* 三列：期号 / 标题 / 日期，期号列取自然宽（max-content）——
+     原先的 200px 里期号只占 90px，标题被推离期号 200px 远，
+     两侧留白一边 200px、一边 34px，标题像被挤到行中央。
+     期号收到自然宽后，标题与期号、日期之间各留同一份 gap，两侧透气一致。 */
+  .issue-row {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: clamp(16px, 2.5vw, 34px);
+    padding: 15px 2px;
+    border-bottom: 1px solid var(--hair);
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.2s, transform 0.2s;
   }
-  .post-card:hover .barcode rect {
-    fill: var(--accent);
+  /* .issue-row 的 display:grid 会盖过 UA 的 [hidden]{display:none}，显式钉住 */
+  .issue-row[hidden] {
+    display: none;
+  }
+  .issue-row:hover {
+    transform: translateX(1px);
+  }
+  .issue-row:hover .issue-title {
+    color: var(--accent);
+  }
+  .issue-row:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .issue-code,
+  .issue-date {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  .issue-code {
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .issue-date {
+    justify-self: end;
+    color: var(--faint);
+  }
+
+  .issue-title {
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.55;
+    letter-spacing: 0.02em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.2s;
+  }
+
+  @media (max-width: 640px) {
+    .issue-row {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas:
+        'code date'
+        'title title';
+      row-gap: 7px;
+      padding: 13px 2px;
+    }
+    .issue-code {
+      grid-area: code;
+    }
+    .issue-date {
+      grid-area: date;
+    }
+    .issue-title {
+      grid-area: title;
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
   }
 </style>

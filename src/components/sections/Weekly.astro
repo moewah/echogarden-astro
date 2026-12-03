@@ -25,7 +25,7 @@ const weeklyTotal = allPosts.length;
       <div class="wrap">
         <SecHead no={sectionNo.weekly} title={i18n.sections.weekly.title} en={i18n.sections.weekly.en} />
 
-        <div class="reveal border-t border-[var(--line)]">
+        <div class="reveal border-t border-[var(--hair)]">
           {posts.map((p) => (
             <a
               href={`/weekly/${p.id}/`}
@@ -42,7 +42,7 @@ const weeklyTotal = allPosts.length;
                 <h3 class="truncate text-[15.5px] font-semibold leading-[1.5] transition-colors group-hover:text-[var(--accent)]">
                   {p.data.title}
                 </h3>
-                <p class="mt-1 text-[13px] leading-[1.7] text-[var(--soft)] line-clamp-3">{p.data.description}</p>
+                <p class="mt-1 text-[13px] leading-[1.7] text-[var(--soft)] line-clamp-2">{p.data.description}</p>
               </div>
               <div class="img-ph img-ph--post aspect-video overflow-hidden bg-[var(--bg)] max-md:hidden">
                 <PhotoImg

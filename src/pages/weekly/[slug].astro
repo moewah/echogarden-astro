@@ -5,6 +5,7 @@
 // Licensed under MIT
 import { render } from 'astro:content';
 import Layout from '@layouts/Layout.astro';
+import PageHeader from '@components/PageHeader.astro';
 import SecHead from '@components/SecHead.astro';
 import PhotoImg from '@components/PhotoImg.astro';
 import Icon from '@components/Icon.astro';
@@ -78,53 +79,60 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
   <script is:inline type="application/ld+json" set:html={JSON.stringify(articleJsonLd)} />
   {/* 阅读增强：周刊详情页作用区（原始态背景，开关见 readingConfig） */}
   <ReadingMode />
-  <section class="pt-[70px]">
-    <div class="wrap pt-[clamp(20px,4vh,44px)]">
-      <div class="weekly-reading-header">
-        <div>
-          <div class="font-mono text-[12px] tracking-[0.12em]">
-            <span class="font-semibold text-[var(--accent)]">{weeklyIssueLabel(issue)}</span>
-          </div>
-          <h1 class="mt-[clamp(28px,6vh,72px)] text-[clamp(32px,5vw,52px)] font-light leading-[1.3] tracking-[0.04em]">{post.data.title}</h1>
-          <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[10.5px] tracking-[0.1em] text-[var(--faint)]">
-            <span class="inline-flex items-center gap-1.5">
-              <svg class="h-[13px] w-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
-              {weeklyAuthor(post)}
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <svg class="h-[13px] w-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="18" rx="2" />
-                <path d="M16 2v4M8 2v4M3 10h18" />
-              </svg>
-              {formatDate(post.data.date)}
-            </span>
-            {
-              post.data.updated && (
-                <span class="inline-flex items-center gap-1.5">
-                  <svg class="h-[13px] w-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
-                    <path d="M21 3v5h-5" />
-                    <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
-                    <path d="M3 21v-5h5" />
-                  </svg>
-                  {i18n.weekly.updated.replace('{date}', formatDate(post.data.updated))}
-                </span>
-              )
-            }
-          </div>
-        </div>
-      </div>
+  <PageHeader
+    no={pageCode}
+    en={i18n.page.weeklyArticleEn}
+    kicker={weeklyIssueLabel(issue)}
+    title={post.data.title}
+  >
+    {/* 题下注（2026-11-27）：原先是四枚 SVG 图标 + 四段元信息的横排。
+        图标是「字段说明」的拐杖——作者/日期两件事，读者不需要图形提示也能认。
+        改成出版物式的署名行：一行 mono、点分隔、不加图标。
+        更新时间单独一行：它是修订记录，不是署名的一部分。 */}
+    <p class="mt-4 font-mono text-[11.5px] tracking-[0.1em] text-[var(--faint)]">
+      {weeklyAuthor(post)}
+      <span class="mx-2 text-[var(--faint)]" aria-hidden="true">·</span>
+      {formatDate(post.data.date)}
+    </p>
+    {
+      post.data.updated && (
+        <p class="mt-1.5 font-mono text-[10.5px] tracking-[0.08em] text-[var(--faint)]">
+          {i18n.weekly.updated.replace('{date}', formatDate(post.data.updated))}
+        </p>
+      )
+    }
+  </PageHeader>
 
-      <div class="mt-16 border-b border-[var(--line)]"></div>
-
+  <section>
+    <div class="wrap">
       <div class="weekly-reading-layout">
-        <article class="weekly-article mx-auto min-w-0 max-w-[720px]">
-          <!-- 移动端目录：封面顶部，默认折叠（PC 由右侧 gutter 的刻度轴 + 索引卡接管）。
-               折叠襟本身就是 PC 那张索引卡的同款物件：襟头 = 卡头，展开列表 = 卡内行。
-               条目与襟头计数均在构建期渲染（无 JS 也能展开、能跳），脚本只做增强。 -->
+        <article class="weekly-article mx-auto min-w-0 max-w-[680px]">
+          {/* 卷首提要（2026-11-27 上移至封面之前）：出版物的阅读顺序是
+             标题 → 署名 → 提要 → 图 → 正文。原先提要在封面之后，读者先看图、
+             再读提要，提要成了「图的说明」；上移后它恢复成「正文的引子」。
+             同时撤掉原来的上下 border-y 盒：提要是一段导语，不是封起来的摘要卡。 */}
+          <div class="weekly-lead reveal">
+            <span class="weekly-lead-label">{i18n.weekly.leadLabel}</span>
+            <p class="weekly-lead-copy">{post.data.description}</p>
+          </div>
+
+          <div class="img-ph img-ph--post mt-10 aspect-video overflow-hidden border border-[var(--hair)] bg-[var(--bg)] reveal">
+            <PhotoImg
+              src={post.data.cover}
+              alt={post.data.title}
+              loading="eager"
+              fetchpriority="high"
+              class="h-full w-full object-cover cursor-pointer"
+              data-lightbox-trigger
+              data-lightbox-title={post.data.title}
+            />
+          </div>
+
+          {/* 移动端目录：默认折叠（PC 由右侧 gutter 的刻度轴 + 索引卡接管）。
+              折叠襟本身就是 PC 那张索引卡的同款物件：襟头 = 卡头，展开列表 = 卡内行。
+              条目与襟头计数均在构建期渲染（无 JS 也能展开、能跳），脚本只做增强。
+              2026-11-27：撤 panel 底与 line 实线框，改上下发丝线——
+              它是一份目录，不是一张需要被装裱的卡。 */}
           <details class="weekly-contents" data-contents hidden={!hasToc}>
             <summary>
               <span class="weekly-contents-title">
@@ -150,28 +158,11 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
             </ol>
           </details>
 
-          <div class="img-ph img-ph--post mt-7 aspect-video overflow-hidden border border-[var(--hair)] bg-[var(--bg)] reveal">
-            <PhotoImg
-              src={post.data.cover}
-              alt={post.data.title}
-              loading="eager"
-              fetchpriority="high"
-              class="h-full w-full object-cover cursor-pointer"
-              data-lightbox-trigger
-              data-lightbox-title={post.data.title}
-            />
-          </div>
-
-          <div class="weekly-lead mx-auto mt-12 max-w-[680px] border-y border-[var(--hair)] pt-4 pb-5">
-            <span class="weekly-lead-label">{i18n.weekly.leadLabel}</span>
-            <p class="weekly-lead-copy">{post.data.description}</p>
-          </div>
-
-          <div class="markdown-body post-body weekly-reading-body mx-auto mt-8 max-w-[680px]">
+          <div class="markdown-body post-body weekly-reading-body mx-auto mt-10 max-w-[680px]">
             <Content />
           </div>
 
-          <!-- 文末分享：读后才做的动作（PC 与移动一致）；读中要用的目录在封面顶部（移动）/ 右侧 gutter（PC），AI 辅助在右下角悬浮 -->
+          <!-- 文末分享：读后才做的动作（PC 与移动一致）；读中要用的目录在封面之后（移动）/ 右侧 gutter（PC），AI 辅助在右下角悬浮 -->
           <div class="weekly-share">
             <div id="weekly-share-menu" class="weekly-share-menu" data-share-menu hidden role="menu" aria-label={i18n.weekly.shareMenuAria}>
               <div class="weekly-share-menu-head">
@@ -179,14 +170,14 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
                 <span>{i18n.weekly.shareMenuCount}</span>
               </div>
               <div class="weekly-share-menu-grid">
-                <button type="button" class="weekly-share-channel is-primary" data-share-channel="system" data-share-label={i18n.weekly.shareSystem} role="menuitem"><span class="weekly-share-channel-code">SYS</span><span>{i18n.weekly.shareSystem}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="x" data-share-label={i18n.weekly.shareX} role="menuitem"><span class="weekly-share-channel-code">X</span><span>{i18n.weekly.shareX}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="telegram" data-share-label={i18n.weekly.shareTelegram} role="menuitem"><span class="weekly-share-channel-code">TG</span><span>{i18n.weekly.shareTelegram}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="linkedin" data-share-label={i18n.weekly.shareLinkedIn} role="menuitem"><span class="weekly-share-channel-code">IN</span><span>{i18n.weekly.shareLinkedIn}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="bluesky" data-share-label={i18n.weekly.shareBluesky} role="menuitem"><span class="weekly-share-channel-code">BS</span><span>{i18n.weekly.shareBluesky}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="mastodon" data-share-label={i18n.weekly.shareMastodon} role="menuitem"><span class="weekly-share-channel-code">MA</span><span>{i18n.weekly.shareMastodon}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="email" data-share-label={i18n.weekly.shareEmail} role="menuitem"><span class="weekly-share-channel-code">MAIL</span><span>{i18n.weekly.shareEmail}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="copy" data-share-label={i18n.weekly.shareCopyLink} role="menuitem"><span class="weekly-share-channel-code">URL</span><span>{i18n.weekly.shareCopyLink}</span></button>
+                <button type="button" class="weekly-share-channel is-primary" data-share-channel="system" data-share-label={i18n.weekly.shareSystem} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="share" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareSystem}</span></button>
+                <button type="button" class="weekly-share-channel" data-share-channel="x" data-share-label={i18n.weekly.shareX} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="x" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareX}</span></button>
+                <button type="button" class="weekly-share-channel" data-share-channel="telegram" data-share-label={i18n.weekly.shareTelegram} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="telegram" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareTelegram}</span></button>
+                <button type="button" class="weekly-share-channel" data-share-channel="linkedin" data-share-label={i18n.weekly.shareLinkedIn} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="linkedin" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareLinkedIn}</span></button>
+                <button type="button" class="weekly-share-channel" data-share-channel="bluesky" data-share-label={i18n.weekly.shareBluesky} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="bluesky" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareBluesky}</span></button>
+                <button type="button" class="weekly-share-channel" data-share-channel="mastodon" data-share-label={i18n.weekly.shareMastodon} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="mastodon" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareMastodon}</span></button>
+                <button type="button" class="weekly-share-channel" data-share-channel="email" data-share-label={i18n.weekly.shareEmail} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="mail" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareEmail}</span></button>
+                <button type="button" class="weekly-share-channel" data-share-channel="copy" data-share-label={i18n.weekly.shareCopyLink} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="copy" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareCopyLink}</span></button>
               </div>
             </div>
             <span class="weekly-share-meta">
@@ -212,7 +203,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
               data-failed-label={i18n.weekly.shareFailed}
               {...umamiEvent('weekly-share', { id: post.id, issue, surface: 'detail-filing' })}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5l7 -4" /><path d="M8.5 9.5l7 4" /><path d="M6 12a2.5 2.5 0 1 0 0 -5a2.5 2.5 0 0 0 0 5" /><path d="M18 9a2.5 2.5 0 1 0 0 -5a2.5 2.5 0 0 0 0 5" /><path d="M18 20a2.5 2.5 0 1 0 0 -5a2.5 2.5 0 0 0 0 5" /></svg>
+              <Icon name="share" />
               <span class="weekly-share-label">{i18n.weekly.share}</span>
             </button>
           </div>
@@ -339,7 +330,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
 
       <Lightbox />
 
-      <!-- 阅读中工具（悬浮，z-40，与右下角既有悬浮件同层同形）：目录已移出悬浮链（封面顶部 / 右侧 gutter），这里只剩 AI 辅助；返回顶部在最上（自动淡出不留洞） -->
+      <!-- 阅读中工具（悬浮，z-40，与右下角既有悬浮件同层同形）：目录已移出悬浮链（封面之后 / 右侧 gutter），这里只剩 AI 辅助；返回顶部在最上（自动淡出不留洞） -->
       <div class="weekly-tools">
         <button
           type="button"
@@ -354,10 +345,10 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
           {...umamiEvent('weekly-ai-reading', { id: post.id, issue, surface: 'detail-float' })}
         >
           <span class="weekly-tools-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3" /><path d="M8 9h8a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3h-8a3 3 0 0 1 -3 -3v-5a3 3 0 0 1 3 -3" /><path d="M9 13h.01" /><path d="M15 13h.01" /><path d="M9 17h6" /><path d="M3 13v2" /><path d="M21 13v2" /></svg>
+            <Icon name="brain-ai" />
           </span>
           <span class="weekly-tools-icon-done" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7" /></svg>
+            <Icon name="check" />
           </span>
           <span class="weekly-tools-hint weekly-tools-hint-copied" aria-hidden="true">{i18n.weekly.aiReadingCopied}</span>
           <span class="weekly-tools-hint weekly-tools-hint-failed" aria-hidden="true">{i18n.weekly.aiReadingCopyFailed}</span>
@@ -403,11 +394,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
       <div class="weekly-rss mx-auto mt-12 max-w-[680px] border-y border-[var(--hair)] py-4">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex items-center gap-3">
-            <svg class="weekly-rss-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 11a9 9 0 0 1 9 9" />
-              <path d="M4 4a16 16 0 0 1 16 16" />
-              <circle cx="5" cy="19" r="1" />
-            </svg>
+            <Icon name="rss" class="weekly-rss-mark" />
             <div>
               <p class="font-mono text-[10.5px] tracking-[0.18em] text-[var(--soft)]">{i18n.weekly.rssLabel}</p>
               <p class="mt-1 text-[12px] leading-[1.6] text-[var(--faint)]">{i18n.weekly.rssHint}</p>
@@ -421,11 +408,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
               class="weekly-rss-action weekly-rss-open flex-1 sm:flex-none"
               {...umamiEvent('weekly-rss-open', { id: post.id, issue, surface: 'detail' })}
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 5h5M5 5v5M5 5l6 6" />
-                <path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7" />
-                <path d="M13 5h6v6M19 5l-7 7" />
-              </svg>
+              <Icon name="external-link" />
               {i18n.weekly.rssOpen}
             </a>
             <button
@@ -437,10 +420,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
               data-failed-label={i18n.weekly.rssCopyFailed}
               {...umamiEvent('weekly-rss-copy', { id: post.id, issue, surface: 'detail' })}
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="8" y="8" width="11" height="12" />
-                <path d="M16 8V5a1 1 0 0 0-1-1H6a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h2" />
-              </svg>
+              <Icon name="copy" />
               <span class="weekly-rss-copy-label">{i18n.weekly.rssCopy}</span>
             </button>
           </div>
@@ -487,7 +467,15 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
   .weekly-reading-layout {
     position: relative;
   }
-  /* 文末分享：方案 01 索引簿；读后才做的动作，PC 与移动一致 */
+  /* 卷首提要：与正文同版心（680），左对齐；上边距由页头分隔线之后自然展开。
+     它现在位于封面之前，是「读正文前先读的一段导语」。 */
+  .weekly-lead {
+    max-width: 680px;
+    margin: clamp(40px, 6vh, 80px) auto 0;
+  }
+  /* 文末分享：2026-11-27 撤 accent 左边条与 4% 底色——
+     那套装帧把一条工具行做成了「提示卡」，比它承载的信息重。
+     改为上下发丝线，读作正文与文末附录之间的一道分界。 */
   .weekly-share {
     position: relative;
     display: flex;
@@ -497,9 +485,9 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     max-width: 680px;
     margin-top: 40px;
     margin-inline: auto;
-    border-left: 2px solid var(--accent);
-    padding: 9px 13px 9px;
-    background: color-mix(in srgb, var(--accent) 4%, transparent);
+    border-top: 1px solid var(--hair);
+    border-bottom: 1px solid var(--hair);
+    padding: 10px 2px;
   }
   .weekly-share-menu {
     position: absolute;
@@ -564,6 +552,10 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     color: var(--accent);
     font-size: 10.5px;
     letter-spacing: 0.08em;
+  }
+  .weekly-share-channel-icon {
+    width: 13px;
+    height: 13px;
   }
   .weekly-share-meta {
     display: flex;
@@ -918,23 +910,26 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
   .weekly-tools-btn[data-state='failed'] .weekly-tools-hint-failed {
     display: block;
   }
-  /* ── 移动端目录（<1024）：封面顶部，默认折叠 ──
-     折叠襟本身就是 PC 索引卡的同款物件（panel 底 + line 实线框，襟头 = 卡头），
-     所以两端的目录读起来是同一张卡，不是两套 UI。PC 由右侧 gutter 接管后这里整块让位。 */
+  /* ── 移动端目录（<1024）：封面之后，默认折叠 ──
+     2026-11-27 减重：撤 panel 底与 line 实线框，改上下两道发丝线。
+     它是一份目录，不是一张需要被装裱的卡——旧版把它做成索引卡，
+     与它下面真正的内容（正文）抢同一个视觉层级。
+     PC 由右侧 gutter 接管后这里整块让位。 */
   .weekly-contents {
-    /* 宽度跟随 article（720px）而不取阅读栏的 680px：它紧贴封面，两个不同基准的容器相邻会差 20px/侧，
-       视觉上像没对齐——对齐对象是它下面的封面，不是正文栏 */
-    /* 上边距与封面自己的 mt-7（28px）同档：板块分隔线 → 襟 → 封面两段留白等宽 */
-    margin: 28px 0 0;
-    border: 1px solid var(--line);
-    background: var(--panel);
+    /* 与封面、正文同一版心（680，2026-11-28 统一）：
+       此前封面与目录随 article 取 720、提要/正文取 680，四段文字在 20px/侧之间来回跳，
+       左缘读成锯齿。封面那 20px 的外扩不足以读成「图版外扩」，只读成没对齐；
+       而 PC gutter 的定位本来就按 680 版心算（50% + 340），680 才是这里的基准。 */
+    margin: 32px 0 0;
+    border-top: 1px solid var(--hair);
+    border-bottom: 1px solid var(--hair);
   }
   .weekly-contents > summary {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 12px 14px;
+    padding: 11px 2px;
     list-style: none;
     cursor: pointer;
   }
@@ -1011,7 +1006,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     align-items: baseline;
     gap: 10px;
     border-bottom: 1px solid var(--hair);
-    padding: 9px 14px;
+    padding: 9px 2px;
     color: var(--soft);
     font-family: var(--font-mono);
     font-size: 11.5px;
@@ -1025,7 +1020,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
   }
   /* 行内不带序号，层级只靠缩进：h3 整行内推一档（移动襟 20px） */
   .weekly-contents-item[data-level='h3'] .weekly-contents-link {
-    padding-left: 34px;
+    padding-left: 22px;
     color: var(--faint);
     font-size: 10.5px;
   }
@@ -1212,19 +1207,22 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     visibility: visible;
     transform: translate(var(--toc-shift), -50%);
   }
+  /* 2026-11-27 减重：panel 底 + line 实线框 → 纸面底（--bg）+ 发丝线框。
+     卡片要浮在正文之上（1024–1408px 会被视口钳制到版心边缘），
+     所以不能完全无底无框；但它的层级应低于正文，不必用档案卡的实线。 */
   .weekly-toc-card {
     display: flex;
     max-height: 62vh;
     flex-direction: column;
-    border: 1px solid var(--line);
-    background: var(--panel);
+    border: 1px solid var(--hair);
+    background: var(--bg);
   }
   .weekly-toc-cardhead {
     display: flex;
     flex: none;
     align-items: baseline;
     justify-content: space-between;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--hair);
     padding: 10px 12px 8px;
     color: var(--faint);
     font-family: var(--font-mono);

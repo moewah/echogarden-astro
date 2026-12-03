@@ -20,7 +20,7 @@ export interface Project {
 // 高人气项目数（按 star 降序）
 const POPULAR_COUNT = 4;
 // 最新项目数（按 pushed_at 降序，排除已选）
-const LATEST_COUNT = 1;
+const LATEST_COUNT = 2;
 
 interface GitHubRepo {
   name: string;

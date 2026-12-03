@@ -16,10 +16,6 @@ const { no = archiveCode('MW-2018', siteConfig.site.archiveNo) } = Astro.props;
 const hasFooterLinks = weeklyConfig.enabled || llmsConfig.enabled;
 ---
 
-<div class="wrap">
-  <div class="eof">{i18n.footer.eof}</div>
-</div>
-
 <footer class="pb-[46px]">
   <div class="wrap">
     <div class="border-t border-[var(--line)] pt-[26px]">
@@ -91,7 +87,8 @@ const hasFooterLinks = weeklyConfig.enabled || llmsConfig.enabled;
 </footer>
 
 <style>
-  .eof {
+  /* 卷终界标：标记在 Notice.astro 渲染，样式归页脚；跨组件作用域，选择器须 :global。 */
+  :global(.eof) {
     display: flex;
     align-items: center;
     gap: 18px;
@@ -102,8 +99,8 @@ const hasFooterLinks = weeklyConfig.enabled || llmsConfig.enabled;
     letter-spacing: 0.3em;
     color: var(--faint);
   }
-  .eof::before,
-  .eof::after {
+  :global(.eof)::before,
+  :global(.eof)::after {
     content: '';
     flex: 1;
     height: 1px;

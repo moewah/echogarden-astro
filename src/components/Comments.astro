@@ -127,6 +127,35 @@ import { i18n } from '@i18n';
       if (wrap.parentNode !== banner) banner.appendChild(wrap);
     }
 
+    // 操作行分两行：访客行（赞同 / 回复）与管理行（折叠 / 已审 / 置顶 / 编辑 / 删除）。
+    // 7 个按钮挤一行，窄屏必换行；管理按钮还只有站长能看见（atk-only-admin-show），
+    // 访客根本不受影响——分行只是把站长自己解放出来。管理行挂在 .atk-footer 下、actions 之后，
+    // 与访客行之间一条虚线：同属一行操作的两段，不用实线（--line 只给板块边界）。
+    // 幂等：每条 .atk-footer 只建一个 .atk-admin-row，未登录时行里没可见按钮就整行隐藏
+    // （Artalk 在 list-loaded / user-changed 时给非管理员加 .atk-hide 类）。
+    function splitActionRows(comment) {
+      var footer = comment.querySelector('.atk-footer');
+      var actions = comment.querySelector('.atk-actions');
+      if (!footer || !actions) return;
+      var admins = Array.prototype.filter.call(actions.children, function (el) {
+        return el.hasAttribute('atk-only-admin-show');
+      });
+      if (!admins.length) return;
+      var row = footer.querySelector('.atk-admin-row');
+      if (!row) {
+        row = document.createElement('div');
+        row.className = 'atk-admin-row';
+        footer.appendChild(row);
+      }
+      admins.forEach(function (el) {
+        if (el.parentNode !== row) row.appendChild(el);
+      });
+    }
+
+    function splitAllActionRows(scope) {
+      scope.querySelectorAll('.atk-comment').forEach(splitActionRows);
+    }
+
     // 颜文字项目带上中文名（数据里现成的 key → title）——面板是个拾取器，无名只能一个个扫。
     // 只有 type=emoticon 那组有名字；emoji 字符组与图片组不处理。面板可能被懒创建，故每次重查。
     function labelEmoticonItems(scope) {
@@ -212,8 +241,13 @@ import { i18n } from '@i18n';
 
         // 字段行注入：不能在 Observer 里一次注入后就断开——Artalk 在提交 / 重置后会重渲染编辑器，
         // 断早了，注入的序号、标签、虚线与颜文字名会永久消失。回调只做几次 querySelector，代价很低，故常驻。
-        ensureFieldRows();
-        new MutationObserver(ensureFieldRows).observe(mount, { childList: true, subtree: true });
+        // 操作行分行也在同一轮做：评论是懒加载 / 分页追加的，每个 .atk-comment 出现时都处理一次。
+        function handleMutations() {
+          ensureFieldRows();
+          splitAllActionRows(mount);
+        }
+        handleMutations();
+        new MutationObserver(handleMutations).observe(mount, { childList: true, subtree: true });
 
         function syncArtalkTheme() {
           var dark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -299,18 +333,140 @@ import { i18n } from '@i18n';
   .artalk .atk-comment > .atk-main {
     margin-left: 43px !important;
   }
+  /* ── 日志抬头：条数 + 管理入口 ──
+     Artalk 原生是 15px sans 抬头配 22px 数字，比留言正文还响；压回 mono 元数据档
+     （11.5 / 10.5），只让条数走 accent——它才是这一段唯一需要被看见的量。 */
+  .artalk .atk-list > .atk-list-header {
+    padding: 18px 0 8px !important;
+  }
+  .artalk .atk-comment-count {
+    font-family: var(--font-mono) !important;
+    font-size: 11.5px !important;
+    letter-spacing: 0.12em !important;
+    color: var(--soft) !important;
+  }
+  .artalk .atk-comment-count .atk-comment-count-num {
+    font-size: 12px !important;
+    color: var(--accent) !important;
+  }
+  .artalk .atk-list-header .atk-right-action > span {
+    font-family: var(--font-mono) !important;
+    font-size: 10.5px !important;
+    letter-spacing: 0.1em !important;
+    color: var(--faint) !important;
+  }
+  .artalk .atk-list-header .atk-right-action > span.atk-on {
+    color: var(--accent) !important;
+  }
+  /* ── 留言行：发丝线分隔 + 抬头三档 ──
+     Artalk 的 wrap 自带 10px 上下外边距与透明底边；改成 16px 内距 + 发丝线，
+     与归档单的行分隔同档（--hair 是行分隔，--line 才是板块 / 表头边界）。 */
+  .artalk .atk-comment-wrap {
+    margin: 0 !important;
+    padding: 16px 0 !important;
+    border-bottom-color: var(--hair) !important;
+  }
+  /* 行内不再额外缩进：Artalk 的 .atk-comment 自带 10px 内距，会让头像比字段行右移 10px */
+  .artalk .atk-comment {
+    padding: 0 !important;
+  }
   .artalk .atk-comment .atk-header {
     font-size: 12px !important;
   }
+  /* 昵称 ink 600；只有带站点链接时才升 accent——链接语义不该由昵称的位置承担 */
   .artalk .atk-nick,
-  .artalk .atk-nick a {
+  .artalk .atk-comment .atk-nick {
     font-size: 13.5px !important;
+    font-weight: 600 !important;
+    color: var(--ink) !important;
   }
-  .artalk .atk-comment-count {
+  .artalk .atk-comment .atk-nick a {
+    color: var(--accent) !important;
+  }
+  /* 身份章 / 置顶章：mono 10.5，方角（圆角只留给档案语义要求的圆） */
+  .artalk .atk-comment .atk-badge-wrap > .atk-badge,
+  .artalk .atk-comment .atk-badge-wrap > .atk-pinned-badge,
+  .artalk .atk-comment .atk-badge-wrap > .atk-region-badge {
+    font-family: var(--font-mono) !important;
+    font-size: 10.5px !important;
+    letter-spacing: 0.08em !important;
+    line-height: 1.7 !important;
+    padding: 1px 6px !important;
+    border-radius: 0 !important;
+  }
+  .artalk .atk-comment .atk-date {
+    font-family: var(--font-mono) !important;
+    font-size: 10.5px !important;
+    letter-spacing: 0.06em !important;
+    color: var(--faint) !important;
+  }
+  .artalk .atk-comment .atk-content {
     font-size: 13.5px !important;
+    line-height: 1.85 !important;
+    color: var(--soft) !important;
   }
-  .artalk .atk-comment-count-num {
-    font-size: 14px !important;
+  /* ── 操作行分两行：访客行 + 管理行 ──
+     管理按钮 5 枚（折叠 / 已审 / 置顶 / 编辑 / 删除）与访客的赞同 / 回复挤一行，
+     窄屏必换行。由脚本把 atk-only-admin-show 的按钮挪进独立的 .atk-admin-row，
+     与访客行之间一条虚线：同属一行操作的两段，不用实线（--line 只给板块边界）。
+     管理行不换行：站长在小屏上要的是一眼扫过去的操作串，不是折两行的方块。
+     未登录时行里没可见按钮，整行隐藏。 */
+  .artalk .atk-comment .atk-footer .atk-actions {
+    flex-wrap: nowrap !important;
+  }
+  .artalk .atk-comment .atk-footer .atk-admin-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    margin-top: 8px !important;
+    padding-top: 8px !important;
+    border-top: 1px dashed var(--hair) !important;
+  }
+  /* 未登录时行里没可见按钮，整行隐藏（.atk-hide 是 Artalk 的 display:none） */
+  .artalk .atk-comment .atk-footer .atk-admin-row:not(:has(> :not(.atk-hide))) {
+    display: none !important;
+  }
+  .artalk .atk-comment .atk-footer .atk-admin-row > span {
+    font-family: var(--font-mono) !important;
+    font-size: 10.5px !important;
+    letter-spacing: 0.06em !important;
+    color: var(--faint) !important;
+    white-space: nowrap !important;
+    transition: color 0.2s ease;
+  }
+  .artalk .atk-comment .atk-footer .atk-admin-row > span:hover {
+    color: var(--accent) !important;
+  }
+  .artalk .atk-comment .atk-footer .atk-admin-row > span + span::before {
+    content: '·';
+    margin-right: 9px;
+    color: var(--faint);
+  }
+  .artalk .atk-comment .atk-footer .atk-admin-row > span:not(:last-child):not(.atk-hide) {
+    margin-right: 0 !important;
+    padding-right: 9px;
+  }
+  /* 访客行：赞同 / 回复。两枚之间回「·」，与管理行同构——上下两行同一个分隔语言，
+     才读作「同一行操作的两段」，和虚线的存在理由对上。 */
+  .artalk .atk-comment .atk-footer .atk-actions > span {
+    font-family: var(--font-mono) !important;
+    font-size: 10.5px !important;
+    letter-spacing: 0.06em !important;
+    color: var(--faint) !important;
+    white-space: nowrap !important;
+    transition: color 0.2s ease;
+  }
+  .artalk .atk-comment .atk-footer .atk-actions > span:hover {
+    color: var(--accent) !important;
+  }
+  .artalk .atk-comment .atk-footer .atk-actions > span + span::before {
+    content: '·';
+    margin-right: 9px;
+    color: var(--faint);
+  }
+  .artalk .atk-comment .atk-footer .atk-actions > span:not(:last-child):not(.atk-hide) {
+    margin-right: 0 !important;
+    padding-right: 9px;
   }
   /* 空态（无评论）：并入站内空态语言——EmptyState 的 mono 13px / faint。
      Artalk 原生是 19px 的 sans 大字，像个小标题，与档案版面不合。 */
@@ -319,16 +475,36 @@ import { i18n } from '@i18n';
     font-size: 13px !important;
     color: var(--faint) !important;
   }
-  .artalk .atk-send-btn,
-  .artalk .atk-common-action-btn {
-    font-size: 13px !important;
+  /* ── 发送按钮：实心 accent → 描边 mono ──
+     实心蓝是整张纸上最重的一块，压过了卡头与留言本身。改成描边后，重量回到与工具图标同档；
+     悬停才填 accent，按压下沉 1px（设计规范 §1.4 的描边 / 悬浮按钮处理）。
+     Artalk 原生 min-width 7.3em 会把按钮撑宽，这里按内容收。 */
+  .artalk .atk-main-editor .atk-bottom .atk-send-btn {
+    min-width: 0 !important;
+    height: 34px !important;
+    padding: 0 28px !important;
+    border: 1px solid var(--accent) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: var(--accent) !important;
+    font-family: var(--font-mono) !important;
+    font-size: 11.5px !important;
+    /* 站内 mono 强调档是 0.12–0.14em：按钮宽度靠 padding 撑，不靠字距拉散 */
+    letter-spacing: 0.12em !important;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+  .artalk .atk-main-editor .atk-bottom .atk-send-btn:hover {
+    background: var(--accent) !important;
+    color: var(--bg) !important;
+  }
+  .artalk .atk-main-editor .atk-bottom .atk-send-btn:active {
+    transform: translateY(1px);
   }
   .artalk pre,
   .artalk pre code {
     font-family: var(--font-mono) !important;
   }
   /* 强调色 / 按钮对齐站内 accent（亮暗都对比好） */
-  .artalk .atk-send-btn,
   .artalk .atk-layer-dialog-actions button:active {
     color: var(--bg) !important;
   }
@@ -359,7 +535,7 @@ import { i18n } from '@i18n';
   }
   /* ── 字段行：序号 + 英文标签 + 无框值 + 虚线分隔 ──
      编辑器原本把昵称 / 邮箱 / 网址三个输入框并排塞在一行（实测各 179px），邮箱根本放不下
-     （密码管理器图标会压在文字上）；而卡头内边距 14px、正文框与工具条 12px，内部竖线差 2px。
+     （密码管理器图标会压在文字上）。
      改成档案的字段行：序号（accent）+ 英文标签（mono faint）+ 值（无框，直接写在纸面上）
      + 字段之间一条虚线。序号 / 标签 / 虚线由脚本注入（见文件顶部 ensureFieldRows）；
      中文提示走 placeholder——英文字段名已在标签列，两处不重复。 */
@@ -368,7 +544,9 @@ import { i18n } from '@i18n';
     display: grid !important;
     grid-template-columns: 26px 1fr !important; /* 窄屏：序号 | 标签，值落到下一行同一列 */
     gap: 2px 10px !important;
-    padding: 14px 12px 0 !important;
+    /* 横向内衬归零：左右 20px 只由留言卡那一层提供（Guestbook 的 px-5），
+       否则字段行会比卡头文字右移 12px（实测截图可见） */
+    padding: 14px 0 0 !important;
     align-items: center;
   }
   .artalk .atk-main-editor .atk-field-no {
@@ -464,7 +642,7 @@ import { i18n } from '@i18n';
   .artalk .atk-main-editor .atk-bottom {
     margin-top: 12px !important;
     border-top: 1px solid var(--hair) !important;
-    padding: 12px 12px 5px !important;
+    padding: 12px 0 5px !important;
   }
   /* ── 工具条左侧：图标按钮与状态件并入档案语言 ──
      Artalk 原生的插件按钮与「回复 / 取消编辑」状态件都是灰底圆角盒：.atk-plug-btn:hover 填
@@ -511,7 +689,7 @@ import { i18n } from '@i18n';
     justify-content: space-between;
     width: 100% !important;
     height: 34px;
-    padding: 0 12px !important;
+    padding: 0 !important;
     border: none !important;
     border-radius: 0 !important;
     background: transparent !important;
@@ -545,14 +723,14 @@ import { i18n } from '@i18n';
     background-color: var(--ink) !important;
   }
   /* ── 表情面板：并入档案语言 ──
-     面板自身 padding 为 0，里面的元素各带 10px 小内距 → 整条背景带比正文框边线外扩 12px；
+     面板自身横向内衬归零，与正文框、工具条共用卡片那一层的 20px 内边线；
      分组筛选行原本挂在面板底部（绝对定位 + 盒高锁死 30px + 子项 float:left），组一多就换行越线。
-     现在：筛选行移到面板顶部、与正文框共用 12px 内边线、横向滚动；项目去圆角去灰底。 */
+     现在：筛选行移到面板顶部、与正文框同一条内边线、横向滚动；项目去圆角去灰底。 */
   .artalk .atk-plug-panel-wrap {
     margin-top: 12px !important;
     border-top: none !important;
     box-sizing: border-box !important;
-    padding: 0 12px !important;
+    padding: 0 !important;
   }
   /* ── Markdown 预览：给它一条边线 ──
      Artalk 原生的预览面板是纯滚动区（无边框无底色），空的时候就是一块空白，
@@ -573,8 +751,8 @@ import { i18n } from '@i18n';
   .artalk .atk-editor-plug-emoticons .atk-grp-switcher {
     top: 0 !important;
     bottom: auto !important;
-    left: 12px !important;
-    right: 12px !important;
+    left: 0 !important;
+    right: 0 !important;
     width: auto !important;
     height: 30px !important;
     margin: 0 !important;
@@ -640,7 +818,7 @@ import { i18n } from '@i18n';
     gap: 2px !important;
     width: calc((100% - 12px) / 3) !important;
     flex: 0 0 auto !important;
-    /* Artalk 原生给 .atk-item 加了 margin:2px，卡片靠 gap 排布，去掉它才能对齐 12px 内边线 */
+    /* Artalk 原生给 .atk-item 加了 margin:2px，卡片靠 gap 排布，去掉它才能对齐内边线 */
     margin: 0 !important;
     /* 卡片常态有 1px 透明描边（悬停升 accent），与 emoji / 图片组同一套悬停语言。
        内衬相应各减 1px（6/8 → 5/7）：border-box 下外框尺寸与文字起读线都和加边前一致。 */
@@ -688,9 +866,8 @@ import { i18n } from '@i18n';
     justify-content: space-between !important;
     gap: 6px !important;
     margin-top: 18px !important;
-    /* 左右 12px：与字段行、面板、工具条共用同一条内边线（分页是 Artalk 根的兄弟节点，
-       自身没有内缩） */
-    padding: 12px 12px 0 !important;
+    /* 左右内衬归零：与字段行、面板、工具条共用卡片那一层的 20px 内边线 */
+    padding: 12px 0 0 !important;
     border-top: 1px solid var(--hair) !important;
   }
   .artalk .atk-pagination > .atk-btn,

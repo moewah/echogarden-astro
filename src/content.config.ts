@@ -24,16 +24,24 @@ const albums = defineCollection({
       author: z.string().optional(),
       date: z.coerce.date(),
       tags: z.array(z.string()).optional(),
+      // 卷宗状态，两态：不填 = 封卷（成册即成历史，不再新增，只补错字与元数据）；
+      // 填 true = 未封（还在收新照片）。默认取封卷，因为读者的默认期待是「这卷已经拍完了」——
+      // 让持续生长的少数主动开口，比让所有旧卷主动封口更省心，也更不会漏。
+      // 用布尔而非 status 枚举：只有两态就不该引入状态机，默认值本身承担「封卷」。
+      // 文案不落内容层——展示走 i18n（photos.statusOpen / photos.statusSealed）。
+      // 将来真出现第三态（如「封存待续」）再迁移到 status 枚举，届时补迁移脚本。
+      open: z.boolean().optional().default(false),
       photos: z
         .array(
           z.object({
+            // title 是照片的题名（指认，短；卡片标题与灯箱标题共用）。
             title: z.string(),
             src: z.union([image(), z.string()]),
             author: z.string().optional(),
+            // caption 是画面说明（一句话叙事，常显在标题下；首页高光也取这一条）。
             caption: z.string().optional(),
             time: z.coerce.date().optional(),
             location: z.string().optional(),
-            note: z.string().optional(),
             tags: z.array(z.string()).optional(),
             highlight: z.boolean().optional(),
             cover: z.boolean().optional(),

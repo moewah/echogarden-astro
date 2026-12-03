@@ -27,24 +27,6 @@ function decodeEntities(s: string): string {
     });
 }
 
-const blockTags = new Set([
-  'address', 'article', 'blockquote', 'br', 'div', 'h1', 'h2', 'h3',
-  'h4', 'h5', 'h6', 'li', 'ol', 'p', 'pre', 'section', 'tr', 'ul',
-]);
-const tagRe = /<\/?([a-z][a-z0-9-]*)(?:\s+(?:[^\s"'=<>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>]+))?))*\s*\/?>/gi;
-
-/** 将 RSS 摘要统一转为纯文本，避免外部 HTML 破坏卡片结构。 */
-function toPlainText(raw: string): string {
-  const content = raw.match(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/i)?.[1] ?? raw;
-
-  return content
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-    .replace(tagRe, (_, tag: string) => (blockTags.has(tag.toLowerCase()) ? ' ' : ''))
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 /** 提取单个标签内容（不含嵌套同名标签） */
 function extractTag(block: string, tag: string): string {
   const re = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, 'i');
@@ -65,22 +47,7 @@ function formatDate(pubDate: string): string {
   return `${m[3]}.${mon}.${m[1].padStart(2, '0')}`;
 }
 
-/** 条码封签：按编号字符码点生成条宽序列（构建期纯计算，无运行时）。每字符产出一对「条 + 隙」，非奇偶位交替。
-   归属 BARCODE 器件（AGENTS §2.1）：外来刊物入库时贴的封签，由馆藏编号派生——同一编号永远生成同一张码 */
-export function barcodeRects(code: string): { rects: { x: number; w: number }[]; width: number } {
-  const rects: { x: number; w: number }[] = [];
-  let x = 0;
-  for (let i = 0; i < code.length; i++) {
-    const n = code.charCodeAt(i);
-    const bar = 1 + (n % 3);
-    const gap = 1 + (n % 2);
-    rects.push({ x, w: bar });
-    x += bar + gap;
-  }
-  return { rects, width: x };
-}
-
-/** 轻量解析 RSS：只取 title/link/pubDate/description，跳过 content:encoded 全文 */
+/** 轻量解析 RSS：只取 title/link/pubDate，跳过 content:encoded 全文 */
 export async function fetchRemotePosts(): Promise<RemotePost[] | null> {
   const { feedUrl, poolSize } = remoteBlogConfig;
   let xml = '';
@@ -120,7 +87,6 @@ export async function fetchRemotePosts(): Promise<RemotePost[] | null> {
     items.push({
       code: `MW-BLG-${String(i).padStart(3, '0')}`,
       title,
-      description: toPlainText(extractTag(block, 'description')),
       date: formatDate(extractTag(block, 'pubDate')),
       url,
     });

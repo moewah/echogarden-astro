@@ -96,16 +96,43 @@ export const zh = {
     count: '{n} 张照片',
     empty: '暂无影辑归档。',
     emptyPhotos: '暂无影像归档。',
-    author: 'Author / 作者',
-    time: 'Time / 时间',
-    location: 'Location / 位置',
-    note: 'Note / 备注',
-    tags: 'Tags / 标签',
+    // 详情页拍摄手记层：器件词 FIELD NOTES 在模板里（摄影语汇），中文半边走这里
+    preface: '拍摄手记',
+    // ── 接触印样语言（2026-11-27 起替代 PLATES 图版层）──
+    // 精选层：cover / highlight 帧整幅展开 + 边注，caption 在这里完整出现。
+    // 器件词 SELECTED 是摄影语汇（选片），与 CONTACT SHEET 同属暗房工序，不是档案器件。
+    selected: '精选',
+    // 印样条层：全卷小样一次看完；小样只留标题一行，caption 不上小样。
+    // 详情页小样的元数据行放时间 / 地点（2026-12-02），FIG 号只由灯箱与锚点承担。
+    contactSheet: '接触印样',
+    // 印样条层头右端注记：{n} = 总帧数
+    sheetAside: '{n} 帧 · 点击放大',
+    // 精选帧的资历标注：封面帧 / 高光帧（数据字段 cover / highlight 的可见对应）
+    coverMark: '封面',
+    highlightMark: '高光',
+    // 卷宗状态，两态（内容字段 sealed 的可见对应）：sealed 不填即「未封」。
+    // 这两个词是状态名，不参与板块编号；展示位置待定（戳记方案讨论中）。
+    statusOpen: '未封',
+    statusSealed: '封卷',
+    // 详情页底部专辑级元数据集中区：逐张重复的字段（作者 / 日期 / 地点 / 标签）只在这里出现一次
+    photographer: '摄影',
+    metaDate: '日期',
+    metaLocation: '地点',
+    metaFrames: '帧数',
+    // 精选层右端注记：{n} = 精选帧数，{total} = 总帧数
+    selectedAside: '{n} / {total} 帧',
+    // 索引页印样条末帧的续接标记：末帧整帧盖遮罩，遮罩上静默写「更多 →」，指向整卷
+    more: '更多 →',
+    // 详情页页底跨册导航：影辑不是连载，用并列的册架而不是「上一辑 / 下一辑」。
+    // 层头器件词 CATALOG 是档案术语（图形元素，不翻译）；右端注记 {n} = 其他册数，{total} = 总册数。
+    otherAlbums: '其他影辑',
+    otherAlbumsAside: '{n} / {total} 册',
+    // 续接条超过一行时的收口：第 4 枚盖「更多 →」遮罩去索引页（与索引页末帧续接同语言）
+    otherAlbumsMoreLabel: '查看全部影辑（共 {n} 册）',
   },
 
   // 外部博客 RSS 文章板块
   remoteBlog: {
-    read: 'READ →',
     all: '全部记录 →',
     shuffle: '换一批',
     loadFailed: '内容暂时无法加载，请稍后再试。',
@@ -135,7 +162,7 @@ export const zh = {
     next: '下一期',
     home: '周刊首页',
     history: '历史期刊',
-    // 正文目录导航：PC 是 read-in gutter 的刻度轴 + 悬停滑出的索引卡，移动端是封面顶部的折叠襟。
+    // 正文目录导航：PC 是 read-in gutter 的刻度轴 + 悬停滑出的索引卡，移动端是封面之后的折叠襟。
     // CONTENTS 是那一块的器件词（单列在目录卡头 / 襟头），属于设计元素但与栏标题同排，故仍走 i18n。
     toc: '文章目录',
     tocEn: 'CONTENTS',
@@ -185,6 +212,7 @@ export const zh = {
   projects: {
     total: 'TOTAL — {n} REPOS',
     more: '更多 →',
+    open: '打开仓库',
     loadFailed: '内容暂时无法加载，请稍后再试。',
   },
 
@@ -259,6 +287,8 @@ export const zh = {
   // 留言
   guestbook: {
     filing: 'Guest Filing — 留言归档单',
+    // 左侧索引卡的表头：卡片里装「须知 / 回音」两段，头是索引台的器件名
+    index: 'INDEX / 卷内索引',
     form: 'FORM CORR-01',
     rules: 'RULES / 留言须知',
     echo: 'ECHO / 回音',
@@ -341,5 +371,14 @@ export const zh = {
     guestbookTagline: 'GUEST FILING · 欢迎留下你的信号',
     photosTagline: 'PHOTO ARCHIVE · 影像归档与高光精选',
     weeklyTagline: 'WEEKLY DISPATCH · 技术 / 工具 / 学习 / 阅读',
+    // 页头顶行左端的器件词（英文档案术语，不翻译）：索引页与详情页各一枚。
+    // 与 sections.*.en 同一套命名习惯，但不复用板块副标——页头的词指「这一卷是什么器件」，
+    // 板块副标指「首页那一段是什么」，两者不同层，强行复用会让首页改词时误伤子页。
+    weeklyEn: 'DISPATCHES — WEEKLY',
+    weeklyArticleEn: 'DISPATCH — ARTICLE',
+    photosEn: 'CATALOG — ALBUMS',
+    photosDetailEn: 'CONTACT SHEET — ALBUM',
+    momentsEn: 'LOG — MOMENTS',
+    guestbookEn: 'FILING — GUESTBOOK',
   },
 } as const;

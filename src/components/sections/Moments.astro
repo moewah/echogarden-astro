@@ -110,8 +110,8 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
         <div class="memo-archive reveal">
           <aside class="memo-rail">
             <section class="memo-rail-section memo-rail-section--tags">
-              {/* 台头：三段共用一套——器件词在左、计数钉右端，实线收口。
-                  实线在本项目专给「板块边界与表头」这一档（发丝线只做行分隔），索引台的头就是表头。 */}
+              {/* 台头：三段共用一套——器件词在左、计数钉右端，发丝线收口。
+                  索引台是栏内器件，它的头是行分隔不是板块头；实线只给板块边界与表头。 */}
               <div class="memo-rail-head">
                 <h2 class="memo-rail-title">
                   {i18n.moments.railTagsEn} <em>/ {i18n.moments.railTagsZh}</em>
@@ -261,17 +261,17 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
   .memo-rail-section:last-child {
     margin-bottom: 0;
   }
-  /* 台头：标题在左、计数钉右端，两端各一个落点；实线收口（表头档）。
-     器件词与中文半边分两档——英文是索引台的器件名（ink），中文是它的注（faint）。
-     已知不修：纯英文标题（COLLECTION）行盒比中英混排短 1px（中文走回退字体、度量高一档），
-     三列并排时它的实线高 1px——作者定，2026-10-17。 */
+  /* 台头：标题在左、计数钉右端，两端各一个落点。
+     实线收口改发丝线（2026-11-27）：索引栏是动态页的侧表，不是三张卡片；
+     旧版三段各画一根实线（表头档）把侧栏切成三块，也让它比右栏的行分隔线重。
+     hair 收口后与记录流的 hair 行线同档——侧栏是「同一张表的三段」。 */
   .memo-rail-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
     padding-bottom: 8px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--hair);
   }
   .memo-rail-title {
     margin: 0;
@@ -479,10 +479,9 @@ const momentsJsonLdText = momentsJsonLd ? JSON.stringify(momentsJsonLd).replace(
   /* 头行＝记录流的封面行：左端计数、右端刷新，两端各钉一个落点才立得住；
      控件若跟着文字尾部只隔 10px，读成「文字后面挂了个按钮」。右端的刷新与
      尾注（靠右的 LAST SYNCED）同一条竖轴，上下收口对齐卡片右边界。
-     只划一根发丝线：卡片外框（.moment）走 --line 的卡片面档，而记录流自己开合的这两根线是
-     「行分隔」，比被它分隔的卡片轻一档——层级固定为「实线 = 板块边界 / 卡片框 > 发丝线 = 行分隔」，
-     不能反。（2026-10-16 前卡片外框还是 --hair，此处若写 --line 会成为全幅最重的一根线；
-     卡片归位到 --line 后这条线仍留在 --hair，因为它分隔的是记录行，不是板块。） */
+     只划一根发丝线：卡片外框（.moment）同为 --hair（2026-11-27 随目录化降档），
+     记录流头行也是 --hair——层级固定为「实线 = 板块边界 / 表头 > 发丝线 = 行分隔与记录卡」；
+     记录流的头是行分隔，不是板块头，所以不升 --line。 */
   .memo-feed-head {
     display: flex;
     align-items: center;

@@ -3,23 +3,51 @@
 // Repository: https://github.com/moewah/echogarden-astro.git
 // Copyright (c) EchoGarden (https://github.com/moewah/echogarden-astro)
 // Licensed under MIT
+
+// 影辑索引：接触印样语言的「印样册架」。
+// 旧版是一张档案索引卡（顶栏档号 + 封面 + 标题 + 描述 + dashed 底栏），
+// 与详情页的 PLATES 卡同源。2026-11-27 随详情页一起换语言：
+// 一册 = 封面 + 本册小样条 + 一行册级注记，不再是一张「卡」。
+//
+// 关键取舍：册级描述（description）从卡片正文里撤掉，移到册名下方一行。
+// 旧卡把描述当正文（13px 三行 clamp），但印样册的封面不写摘要——
+// 描述留在详情页的 tagline 里已经出现过一次，索引页再写就是重复。
 import EmptyState from '@components/EmptyState.astro';
 import Pagination from '@components/Pagination.astro';
 import PhotoImg from '@components/PhotoImg.astro';
+import Stamp from '@components/Stamp.astro';
 import { i18n } from '@i18n';
 import { formatDate } from '@/utils/date';
-import { albumCode, albumAuthor, albumCover } from '@/utils/albums';
+import { albumAuthor, albumCover } from '@/utils/albums';
 import { umamiEvent } from '@/utils/analytics';
 import type { Album } from '@/utils/albums';
 
 interface Props {
   albums: Album[];
-  startIndex: number;
+  // 全量编号表（albumCodes）：分页切片只含当前页，编号不能按页内下标算。
+  codes: Map<string, string>;
   currentPage: number;
   totalPages: number;
 }
 
-const { albums, startIndex, currentPage, totalPages } = Astro.props;
+const { albums, codes, currentPage, totalPages } = Astro.props;
+
+// 索引页每册的小样条：封面之外再露 4 帧，凑成「封面 1 + 小样 4」的一条。
+// 取样（2026-12-03 作者定）：原始顺序遍历整卷，剔除封面自身（避免同一张图在一张卡上出现两次），
+// 剩下的倒序取 4 帧——即本卷最近的四帧，最新在前。
+// 第 4 帧是「末帧续接」：整帧盖一层遮罩，遮罩上静默写「更多 →」指向整卷（2026-12-03 方案 B）。
+// 4 是有意的：前三帧完整，第四帧被遮罩压住——读者一眼知道后面还有，
+// 而不是把「封面 + 三帧」读成这册的全部。全卷一次看完是详情页 CONTACT SHEET 的职责。
+// 2026-12-03 作者定：渐隐撤掉（浅色下惨白），照片原样保留，只盖遮罩层 + 静默「更多」。
+const STRIP_COUNT = 4;
+function stripPhotos(album: Album) {
+  const cover = albumCover(album);
+  return album.data.photos
+    .map((photo, index) => ({ photo, index }))
+    .filter(({ photo }) => photo !== cover)
+    .reverse()
+    .slice(0, STRIP_COUNT);
+}
 ---
 
 <section class="pt-[clamp(40px,6vh,80px)]">
@@ -27,51 +55,85 @@ const { albums, startIndex, currentPage, totalPages } = Astro.props;
     {
       albums.length > 0 ? (
         <>
-          <div class="grid gap-[clamp(16px,2.5vw,28px)] reveal md:grid-cols-2 lg:grid-cols-3">
+          <div class="album-shelf reveal">
             {albums.map((album, i) => {
               const cover = albumCover(album);
+              const strip = stripPhotos(album);
               return (
-                <a
-                  href={`/photos/${album.id}/`}
-                  class="group flex flex-col border border-[var(--line)] bg-[var(--panel)] transition-all duration-250 hover:-translate-y-1 hover:border-[var(--accent)]"
-                  {...umamiEvent('album-click', { id: album.id })}
-                >
-                  <div class="flex items-center justify-between border-b border-[var(--hair)] px-[18px] py-2.5 font-mono text-[10.5px] tracking-[0.14em] text-[var(--faint)]">
-                    <span>{albumCode(startIndex + i)}</span>
-                    <span class="transition-colors group-hover:text-[var(--accent)]">↗</span>
-                  </div>
-                  {
-                    cover && (
-                      <figure class="contents">
-                        <div class="img-ph img-ph--photo aspect-[4/3] overflow-hidden border-b border-[var(--hair)] bg-[var(--bg)]">
+                <article class="shelf-item">
+                  {/* 图与册名/题辞构成一个 figure；display: contents 让封面与
+                      figcaption 直接参与外层 grid，不改变「架」的两列布局。
+                      figcaption 必须是 figure 的首/末子节点，因此小样条留在 figure 外。 */}
+                  <figure class="contents">
+                    <a
+                      href={`/photos/${album.id}/`}
+                      class="shelf-cover"
+                      {...umamiEvent('album-click', { id: album.id })}
+                    >
+                      {cover && (
+                        <div class="shelf-cover-ph img-ph img-ph--photo">
                           <PhotoImg
                             src={cover.src}
                             alt={cover.title}
                             loading={i === 0 ? 'eager' : 'lazy'}
                             fetchpriority={i === 0 ? 'high' : undefined}
                             width={600}
-                            class="h-full w-full object-cover"
+                            class="shelf-cover-img"
                           />
                         </div>
-                        <figcaption class="flex-1 px-[18px] pb-[22px] pt-5">
-                          <h2 class="text-[16.5px] font-semibold leading-[1.65]">{album.data.title}</h2>
-                          {album.data.description && (
-                            <p class="mt-2.5 line-clamp-3 text-[13px] leading-[1.85] text-[var(--soft)]">{album.data.description}</p>
-                          )}
-                        </figcaption>
-                      </figure>
-                    )
-                  }
-                  <div class="flex justify-between border-t border-dashed border-[var(--hair)] px-[18px] py-2.5 font-mono text-[10.5px] text-[var(--faint)] transition-colors group-hover:text-[var(--accent)]">
-                    <span>{albumAuthor(album)}</span>
-                    <span>
-                      {[
-                        formatDate(album.data.date),
-                        i18n.photos.count.replace('{n}', String(album.data.photos.length)),
-                      ].filter(Boolean).join(' · ')}
-                    </span>
+                      )}
+                      <div class="shelf-cover-head">
+                        <span class="shelf-code">{codes.get(album.id)}</span>
+                        <span class="shelf-count">{i18n.photos.count.replace('{n}', String(album.data.photos.length))}</span>
+                      </div>
+                    </a>
+
+                    <figcaption class="shelf-info">
+                      {/* 章不进 h2：否则会被算进册名的可访问名（读屏念「册名 未封」），
+                          标题语义被状态字污染。同排靠外层 flex 保持。 */}
+                      <div class="shelf-title-row">
+                        <h2 class="shelf-title">
+                          <a href={`/photos/${album.id}/`}>{album.data.title}</a>
+                        </h2>
+                        <Stamp
+                          text={album.data.open ? i18n.photos.statusOpen : i18n.photos.statusSealed}
+                        />
+                      </div>
+                      {album.data.description && <p class="shelf-desc">{album.data.description}</p>}
+                      <p class="shelf-meta">
+                        <span>{albumAuthor(album)}</span>
+                        <span class="meta-sep" aria-hidden="true">·</span>
+                        <span>{formatDate(album.data.date)}</span>
+                      </p>
+                    </figcaption>
+                  </figure>
+
+                  {/* 小样条：本册最近 4 帧（最新在前），直接缩略，不再包一层卡。
+                      帧与帧之间只有 6px 缝，读作「同一条印样上剪下来的几帧」。
+                      width 与封面 / 详情页印样条小样同为 600 + CSS 4:3 裁切——
+                      三处共用同一档产物，不为同一张图出第二套文件。 */}
+                  <div class="shelf-strip">
+                    {strip.map(({ photo, index }, j) => {
+                      const isLast = j === strip.length - 1 && strip.length === STRIP_COUNT && album.data.photos.length > STRIP_COUNT + 1;
+                      return (
+                        <a
+                          href={isLast ? `/photos/${album.id}/` : `/photos/${album.id}/#fig-${index + 1}`}
+                          class:list={['strip-frame', 'img-ph', 'img-ph--photo', { 'is-more': isLast }]}
+                          title={isLast ? album.data.title : photo.title}
+                        >
+                          <PhotoImg
+                            src={photo.src}
+                            alt={photo.title}
+                            loading="lazy"
+                            width={600}
+                            class="strip-img"
+                          />
+                          {isLast && <span class="strip-more">{i18n.photos.more}</span>}
+                        </a>
+                      );
+                    })}
                   </div>
-                </a>
+                </article>
               );
             })}
           </div>
@@ -83,3 +145,180 @@ const { albums, startIndex, currentPage, totalPages } = Astro.props;
     }
   </div>
 </section>
+
+<style>
+  /* 架：一册一行，左封面右信息 + 小样条。
+     不用卡片网格——网格让每册成为一个孤立的矩形，而「架」是连续的一排册子。 */
+  .album-shelf {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(36px, 5vh, 56px);
+  }
+  .shelf-item {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    grid-template-areas:
+      'cover info'
+      'cover strip';
+    column-gap: clamp(24px, 3vw, 40px);
+    row-gap: 18px;
+    align-items: start;
+    padding-bottom: clamp(28px, 4vh, 44px);
+    border-bottom: 1px solid var(--hair);
+  }
+  .shelf-item:last-child {
+    border-bottom: none;
+  }
+  @media (max-width: 768px) {
+    .shelf-item {
+      grid-template-columns: 1fr;
+      grid-template-areas:
+        'cover'
+        'info'
+        'strip';
+      row-gap: 14px;
+    }
+  }
+
+  /* 封面：只占一道 hair 描边，不是档案卡的 line 实线 + mat-frame 衬线。
+     理由同详情页印样帧——册子是「被翻看的东西」，不是「被装裱的展品」。 */
+  .shelf-cover {
+    grid-area: cover;
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+  .shelf-cover-ph {
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--hair);
+    transition: border-color 0.2s;
+  }
+  .shelf-cover:hover .shelf-cover-ph {
+    border-color: var(--accent);
+  }
+  .shelf-cover-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* 档号与帧数在封面下方一行，mono 10.5px 内容级元数据档。
+     档号占 accent（本册唯一身份标记），帧数退 faint——
+     旧卡把档号和 ↗ 放在顶栏、帧数放底栏，两处分散；合并到一行后语义集中。 */
+  .shelf-cover-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding-top: 8px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    color: var(--faint);
+  }
+  .shelf-code {
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .shelf-info {
+    grid-area: info;
+  }
+  .shelf-title {
+    margin: 0;
+    font-size: clamp(20px, 2.4vw, 26px);
+    font-weight: 400;
+    line-height: 1.45;
+    letter-spacing: 0.04em;
+  }
+  .shelf-title a {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .shelf-title a:hover {
+    color: var(--accent);
+  }
+  /* 卷宗状态章贴在册名右端，与详情页页头同位、同中线对齐——
+     两处看到的是同一枚章，读者从索引进详情不会觉得换了身份。
+     flex 放在外层：h2 里只留册名，章是同级兄弟，不进标题的可访问名。 */
+  .shelf-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    column-gap: 12px;
+    row-gap: 8px;
+  }
+  /* 册级一句话：不是摘要，是这本册子的题辞。
+     单行、font-light、soft——它是题辞不是正文，不需要三行 clamp。 */
+  .shelf-desc {
+    margin: 8px 0 0;
+    font-size: 14px;
+    font-weight: 300;
+    line-height: 1.8;
+    letter-spacing: 0.04em;
+    color: var(--soft);
+  }
+  .shelf-meta {
+    margin: 14px 0 0;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    color: var(--faint);
+  }
+  .meta-sep {
+    margin-inline: 7px;
+  }
+
+  /* 小样条：与详情页印样条同一语汇，但更薄——没有帧号行、没有标题行。
+     索引页的小样只回答「这册里还有什么」，答案靠画面本身，不靠文字。
+     末帧续接（2026-12-03 方案 B）：前三帧完整，第四帧盖遮罩、静默写「更多 →」，
+     条带右端明显没到头，而不是读成「这册就四张」。 */
+  .shelf-strip {
+    grid-area: strip;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    align-self: end;
+  }
+  .strip-frame {
+    position: relative;
+    display: block;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--hair);
+    transition: border-color 0.2s;
+  }
+  .strip-frame:hover {
+    border-color: var(--accent);
+  }
+  .strip-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* 末帧遮罩：照片原样保留，整帧压一层 panel 半透明——
+     纯 alpha 功能层（同 AGENTS §2.4 / 接触印样 hover 盖片），
+     照片仍可辨认，遮罩上的「更多 →」静默可见。 */
+  .strip-more {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--panel) 84%, transparent);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--ink);
+    transition: color 0.2s;
+  }
+  .strip-frame.is-more:hover .strip-more {
+    color: var(--accent);
+  }
+</style>

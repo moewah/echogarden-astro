@@ -4,8 +4,8 @@
 // Copyright (c) EchoGarden (https://github.com/moewah/echogarden-astro)
 // Licensed under MIT
 import SecHead from '@components/SecHead.astro';
-import Icon from '@components/Icon.astro';
 import EmptyState from '@components/EmptyState.astro';
+import Icon from '@components/Icon.astro';
 import { projectsConfig } from '@config/index';
 import { getProjects } from '@/utils/github';
 import { i18n } from '@i18n';
@@ -23,49 +23,46 @@ const projects = projectsConfig.enabled ? await getProjects() : [];
       <div class="wrap">
     <SecHead no={sectionNo.projects} title={i18n.sections.projects.title} en={i18n.sections.projects.en} />
 
-    <div class="border-t border-[var(--hair)] border-x border-b border-[var(--line)] px-3 md:px-4 reveal [&>a:last-of-type]:border-b-0">
-      {
-        projects === null ? (
-          <EmptyState text={i18n.projects.loadFailed} compact />
-        ) : (
-        projects.map((p) => (
-          <a
-            href={p.url}
-            target="_blank"
-            rel="noopener"
-            class="group block py-[18px] border-b border-[var(--hair)] transition-all duration-250 hover:border-b-[var(--accent)] hover:translate-x-[2px] md:grid md:grid-cols-[96px_1fr_auto] md:gap-[clamp(16px,2.5vw,34px)] md:items-baseline md:py-5"
-          >
-            {/* 元数据：移动端「编号 · 语言 ↗」一行；md 起编号独占左列、语言落在编号下方。
-                gap-3 只管移动端同行时的间距（md 改 block 后失效）——编号是 accent + semibold，
-                与 faint 的语言贴到 8px 时会被读成一串。 */}
-            <span class="flex items-baseline gap-3 font-mono text-[10px] tracking-[0.12em] text-[var(--faint)] md:block">
-              <span class="shrink-0 whitespace-nowrap text-[10.5px] font-semibold text-[var(--accent)]">{p.id}</span>
-              {/* 语言标记圆点用 --faint 而非 --accent：同一行里 accent 只能有一枚，
-                  编号是强调色载体（档案编号惯例），圆点只是分隔标记，两枚同色会互相稀释 */}
-              <span class="flex items-baseline gap-1.5 md:mt-2">
-                <span class="w-[6px] h-[6px] rounded-full bg-[var(--faint)] inline-block shrink-0"></span>
-                <span>{p.lang}</span>
-              </span>
-              <span class="ml-auto font-mono text-[10.5px] transition-all group-hover:text-[var(--accent)] group-hover:translate-x-[3px] group-hover:-translate-y-[3px] md:hidden">↗</span>
-            </span>
+    {/* 登记卡网格（2026-11-28 作者选定方案 B）：
+        一列账簿换成两列登记卡——项目需要「一眼看到几个」的并列边界，
+        账簿把它们读成流水。与关于我的 RECORD 登记卡同源，不造新器件。
+        六项在桌面形成 3 行 × 2 列，末行不出现落单。
+        统计字段（star / pushed）不进卡：层次靠卡片边界，不靠多塞数据。 */}
+    {
+      projects === null ? (
+        <EmptyState text={i18n.projects.loadFailed} compact />
+      ) : (
+        <div class="project-grid reveal">
+          {
+            projects.map((p) => (
+              <a href={p.url} target="_blank" rel="noopener" class="project-card">
+                <span class="card-head">
+                  <span class="card-code">{p.id}</span>
+                  {/* 卡头右端是来源标记（GitHub 图标），不是第二个语言字段：
+                      语言只留在卡脚（圆点 + 语言），来源只在卡头说一次。
+                      图标随卡头 inherit --faint，不占 accent（编号独占）。 */}
+                  <Icon name="github" class="h-3.5 w-3.5 self-center" />
+                </span>
 
-            {/* 主内容块：名称 + 说明。移动端名称拿到整行宽度（不再被三列挤到截断），说明也第一次在移动端露出来 */}
-            <span class="block min-w-0">
-              <span class="mt-2 md:mt-0 flex items-baseline gap-2 text-[14.5px] md:text-[15px] font-medium leading-[1.5] transition-colors group-hover:text-[var(--accent)]">
-                <Icon name="book" class="w-[14px] h-[14px] text-[var(--faint)] group-hover:text-[var(--accent)] transition-colors self-center shrink-0" />
-                <span class="[overflow-wrap:anywhere]">{owner}/{p.name}</span>
-              </span>
-              <span class="mt-1.5 md:mt-1 text-[12.5px] leading-[1.8] text-[var(--soft)] line-clamp-2">{p.description}</span>
-            </span>
+                <span class="card-name">{owner}/{p.name}</span>
+                <span class="card-desc">{p.description}</span>
 
-            {/* 桌面 ↗：移动端那枚在元数据行尾 */}
-            <span class="hidden md:block font-mono text-[10.5px] text-[var(--faint)] transition-all group-hover:text-[var(--accent)] group-hover:translate-x-[3px] group-hover:-translate-y-[3px]">↗</span>
-          </a>
-        ))
-        )
-      }
-
-    </div>
+                <span class="card-foot">
+                  {/* 圆点用 --faint：accent 已给卡头编号，同一视图不重复占用 */}
+                  <span class="card-langmark">
+                    <span class="card-dot" aria-hidden="true"></span>
+                    {p.lang}
+                  </span>
+                  <span class="card-link">
+                    {i18n.projects.open} <span class="card-arrow" aria-hidden="true">↗</span>
+                  </span>
+                </span>
+              </a>
+            ))
+          }
+        </div>
+      )
+    }
 
     <div class="flex justify-between items-center mt-6 font-mono text-[11.5px] tracking-[0.12em] text-[var(--soft)] reveal">
       <span>{i18n.projects.total.replace('{n}', String(projects?.length ?? 0))}</span>
@@ -82,3 +79,122 @@ const projects = projectsConfig.enabled ? await getProjects() : [];
     </section>
   )
 }
+
+<style>
+  .project-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: clamp(16px, 2.5vw, 24px);
+  }
+  @media (min-width: 768px) {
+    .project-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* 卡片即一份登记条目：line 外框 + panel 纸面，无圆角、无阴影。
+     短说明的项目也保留两行说明的高度——同排卡片底脚对齐，
+     否则外链会跟着说明长短上下浮动。 */
+  .project-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 18px 20px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .project-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .project-card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    color: var(--faint);
+  }
+  .card-code {
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  /* 仓库名是不可断行的长词，允许在连字符处换行；
+     不给单行省略号——它比说明更需要被完整读到。 */
+  .card-name {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    transition: color 0.2s;
+  }
+  .project-card:hover .card-name {
+    color: var(--accent);
+  }
+  .card-desc {
+    font-size: 13px;
+    line-height: 1.85;
+    color: var(--soft);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    min-height: 3.7em;
+  }
+
+  .card-foot {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--hair);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    color: var(--faint);
+  }
+  .card-langmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .card-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--faint);
+    flex-shrink: 0;
+  }
+  .card-link {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .card-arrow {
+    display: inline-block;
+    transition: transform 0.2s;
+  }
+  .project-card:hover .card-arrow {
+    transform: translate(2px, -2px);
+  }
+</style>

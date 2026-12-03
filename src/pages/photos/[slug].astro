@@ -6,6 +6,9 @@
 import Layout from '@layouts/Layout.astro';
 import PageHeader from '@components/PageHeader.astro';
 import PhotoImg from '@components/PhotoImg.astro';
+import Stamp from '@components/Stamp.astro';
+import AlbumRail from '@components/AlbumRail.astro';
+import ContactSheet from '@components/ContactSheet.astro';
 import Notice from '@components/sections/Notice.astro';
 import Footer from '@components/Footer.astro';
 import Lightbox from '@components/Lightbox.astro';
@@ -14,17 +17,26 @@ import { siteConfig, albumsConfig } from '@config/index';
 import { i18n } from '@i18n';
 import { render } from 'astro:content';
 import { formatDate } from '@/utils/date';
-import { getSortedAlbums, albumCode, albumAuthor, photoAuthor, albumCover, type Album } from '@/utils/albums';
+import {
+  getSortedAlbums,
+  albumCodes,
+  albumAuthor,
+  albumCover,
+  selectedPhotos,
+  albumTagUnion,
+  albumLocationUnion,
+  type Album,
+} from '@/utils/albums';
 import { ogImage } from '@/utils/og';
 import { archiveCode } from '@/utils/archive';
 
 export async function getStaticPaths() {
-  // 影辑关闭时不生成任何专辑页
   if (!albumsConfig.enabled) return [];
   const albums = await getSortedAlbums();
-  return albums.map((album, i) => ({
+  const codes = albumCodes(albums);
+  return albums.map((album) => ({
     params: { slug: album.id },
-    props: { album, code: albumCode(i) },
+    props: { album, code: codes.get(album.id) },
   }));
 }
 
@@ -34,136 +46,255 @@ interface Props {
 }
 
 const { album, code } = Astro.props;
+// 册架续接条的数据源：全量册架（编号表与页底「其他影辑」共用同一次读取）。
+const allAlbums = await getSortedAlbums();
+const albumCodesMap = albumCodes(allAlbums);
+const otherAlbums = allAlbums.filter((item) => item.id !== album.id);
 const { Content } = await render(album);
 const { title, description, date, photos } = album.data;
 const pageCode = archiveCode('MW-ALB', albumsConfig.archiveNo);
-// og:image 用专辑封面（cover 标注 ?? 第一张；本地图走构建压缩，远程原样）
-const ogImg = await ogImage(albumCover(album)?.src);
+const coverPhoto = albumCover(album);
+const ogImg = await ogImage(coverPhoto?.src);
 
-// 影辑页结构化数据：ImageObject
 const siteUrl = siteConfig.site.url.replace(/\/?$/, '/');
 const imageUrl = new URL(Astro.url.pathname, siteUrl).toString();
-const imageId = `${imageUrl}#image`;
+const albumId = `${imageUrl}#album`;
 const personId = `${siteUrl}#person`;
 const websiteId = `${siteUrl}#website`;
+
+// 逐帧 ImageObject：相册与照片的包含关系（hasPart），每帧的可见元数据进结构化数据——
+// title/caption/拍摄日期/地点/contentUrl（构建产物绝对 URL，与 og 图同源同管线）。
+// @id 直接用页面已有的 #fig-N 锚点：精选帧锚在精选层、其余帧锚在印样条，帧帧有锚。
+// 与索引页小样条的跳转链接同一词汇——爬虫实体、站内链接、人手分享的 URL 说同一种话。
+// 作者关系用 creator：schema.org 视其为 author 的同义属性，但 Google 图片元数据
+// 的资格判定只认 creator / creditText / copyrightNotice / license（见
+// developers.google.com/search/docs/appearance/structured-data/image-license-metadata）。
+const photoJsonLd = await Promise.all(
+  photos.map(async (photo, i) => ({
+    '@type': 'ImageObject',
+    '@id': `${imageUrl}#fig-${i + 1}`,
+    name: photo.title,
+    ...(photo.caption ? { caption: photo.caption } : {}),
+    contentUrl: await ogImage(photo.src),
+    ...(photo.time ? { dateCreated: new Date(photo.time).toISOString().split('T')[0] } : {}),
+    ...(photo.location ? { contentLocation: { '@type': 'Place', name: photo.location } } : {}),
+    creator: { '@id': personId },
+    creditText: siteConfig.profile.name,
+    // 作品归属：谁拍的（creator）+ 属于哪一辑（isPartOf），两条关系分开写。
+    isPartOf: { '@id': albumId },
+  }))
+);
+
+// 相册本体：ImageGallery 而非单张 ImageObject——整册是「被组织起来的作品集」，
+// 封面（image/contentUrl）只是它的代表帧；creator 关系由 author 表达（子属性）。
 const imageJsonLd = {
   '@context': 'https://schema.org',
-  '@type': 'ImageObject',
-  '@id': imageId,
+  '@type': 'ImageGallery',
+  '@id': albumId,
   url: imageUrl,
+  mainEntityOfPage: { '@id': `${imageUrl}#webpage` },
   name: title,
   description: description ?? siteConfig.site.description,
-  contentUrl: ogImg,
+  image: ogImg,
   datePublished: new Date(date).toISOString().split('T')[0],
-  author: { '@id': personId },
+  creator: { '@id': personId },
   publisher: { '@id': websiteId },
+  hasPart: photoJsonLd,
 };
 
-// 档案元数据行：档号 · 责任者 · 时间 · 数量（片段均来自 i18n / 编号生成器，非硬编码文案）
 const tagline = [
-  code,
   albumAuthor(album),
   formatDate(date),
   i18n.photos.count.replace('{n}', String(photos.length)),
 ]
   .filter(Boolean)
   .join(' · ');
+
+// 精选层：cover + highlight 帧，整幅展开 + 边注。
+// selectedPhotos 在无标注时回退第一张，保证本层不空。
+const selected = selectedPhotos(album);
+const selectedIdxSet = new Set(selected.map((s) => s.index));
+
+// 印样条：全帧，按册内原始顺序。精选帧在条内也保留（印样是一整卷，不能缺帧），
+// 但它们是锚点回跳精选层（已整幅展开），不开灯箱。
+// 灯箱顺序由 DOM 顺序决定——精选层在印样条之前，所以灯箱里精选帧在前。
+// 这与册内原始顺序不同，是有意的：精选是读者最先看的，灯箱「下一张」应从精选走起。
+const sheetItems = photos.map((photo, index) => ({
+  photo,
+  index,
+  inSelected: selectedIdxSet.has(index),
+}));
+
+// 专辑级集中元数据：替代逐张重复（地点并集 + 标签并集）
+const locations = albumLocationUnion(album);
+const tags = albumTagUnion(album);
+
+// 底部「日期」是拍摄日期，不是影辑发布日期：取卷内照片 time 的最早 - 最新。
+// 同一天只显示一个日期；卷内没有任何 time 时退回影辑自身日期（唯一可用的日期，不留空 dd）。
+// 当前 time 是日期精度（无时分），所以「时间戳相等」等价于「同一天」；
+// 若将来引入时刻，这里要改为按日历日比较，不能继续比时间戳。
+const photoTimes = photos
+  .map((photo) => photo.time)
+  .filter((time): time is Date => time instanceof Date)
+  .sort((a, b) => a.getTime() - b.getTime());
+const shotStart = photoTimes[0];
+const shotEnd = photoTimes[photoTimes.length - 1];
+const shotDate =
+  shotStart && shotEnd
+    ? shotStart.getTime() === shotEnd.getTime()
+      ? formatDate(shotStart)
+      : `${formatDate(shotStart)} - ${formatDate(shotEnd)}`
+    : formatDate(date);
 ---
 
-<Layout title={title} description={description ?? siteConfig.site.description} image={ogImg} mainEntity={{ '@id': imageId }} keywords={album.data.tags}>
+<Layout
+  title={title}
+  description={description ?? siteConfig.site.description}
+  image={ogImg}
+  mainEntity={{ '@id': albumId }}
+  primaryImageOfPage={coverPhoto ? `${imageUrl}#fig-${photos.indexOf(coverPhoto) + 1}` : undefined}
+  keywords={album.data.tags}
+>
   <script is:inline type="application/ld+json" set:html={JSON.stringify(imageJsonLd)} />
-  {/* 阅读增强：影辑详情页作用区（原始态背景，开关见 readingConfig） */}
   <ReadingMode />
-  <PageHeader title={title} tagline={tagline} no={pageCode} />
+  <PageHeader
+    no={pageCode}
+    en={i18n.page.photosDetailEn}
+    kicker={code}
+    title={title}
+    tagline={tagline}
+    stamp={album.data.open ? i18n.photos.statusOpen : i18n.photos.statusSealed}
+  />
 
-  <section class="pt-[clamp(40px,6vh,80px)]">
+  <section class="album-section">
     <div class="wrap">
       {
         album.body?.trim() && (
-          <div class="album-body max-w-[720px] mx-auto mb-[clamp(44px,7vh,80px)] reveal">
-            <Content />
-          </div>
+          <>
+            <h2 class="album-sec-head reveal">
+              <strong>FIELD NOTES</strong>
+              <span>— {i18n.photos.preface}</span>
+              <span class="album-sec-aside">{formatDate(date)}</span>
+            </h2>
+            <div class="album-body album-preface reveal">
+              <Content />
+            </div>
+          </>
         )
       }
 
-      <div class="flex flex-col gap-[clamp(28px,5vh,56px)]">
+      {/* 精选层：整幅 + 边注。caption 完整出现在这里——印样条的小样不承担叙事，
+          叙事全部集中在精选层，这是「接触印样」语言解决 caption 稀疏不均的关键。 */}
+      <h2 class="album-sec-head reveal">
+        <strong>SELECTED</strong>
+        <span>— {i18n.photos.selected}</span>
+        <span class="album-sec-aside">
+          {i18n.photos.selectedAside.replace('{n}', String(selected.length)).replace('{total}', String(photos.length))}
+        </span>
+      </h2>
+
+      <div class="selected-list">
         {
-          photos.map((photo, i) => (
-            <article
-              id={`fig-${i + 1}`}
-              class="album-photo scroll-mt-[100px] border border-[var(--line)] bg-[var(--panel)] reveal"
-            >
-              <div class="border-b border-[var(--hair)] px-[18px] py-2.5 font-mono text-[10.5px] tracking-[0.14em]">
-                <span class="text-[var(--accent)] font-semibold">FIG.{String(i + 1).padStart(3, '0')}</span>
+          selected.map(({ photo, index }) => (
+            <figure class="selected-item reveal" id={`fig-${index + 1}`}>
+              <div class="selected-photo img-ph img-ph--photo">
+                <PhotoImg
+                  src={photo.src}
+                  alt={photo.title}
+                  loading={index === 0 ? 'eager' : 'lazy'}
+                  fetchpriority={index === 0 ? 'high' : undefined}
+                  class="selected-img"
+                  data-lightbox-trigger
+                  data-lightbox-group="album"
+                  data-lightbox-title={photo.title}
+                  data-lightbox-no={index + 1}
+                />
               </div>
-              <figure class="grid lg:grid-cols-[1fr_300px]">
-                <div class="bg-[var(--bg)] border-b lg:border-b-0 lg:border-r border-[var(--hair)] img-ph img-ph--photo">
-                  <PhotoImg
-                    src={photo.src}
-                    alt={photo.title}
-                    loading={i === 0 ? 'eager' : 'lazy'}
-                    fetchpriority={i === 0 ? 'high' : undefined}
-                    class="w-full h-auto block cursor-pointer"
-                    data-lightbox-trigger
-                    data-lightbox-group="album"
-                    data-lightbox-title={photo.title}
-                  />
-                </div>
-                <div class="px-[18px] py-5">
-                  <figcaption class="contents">
-                    <h2 class="text-[17px] font-semibold leading-[1.65] tracking-[0.02em]">{photo.title}</h2>
-                    {photo.caption && (
-                      <p class="mt-2.5 text-[13.5px] leading-[1.85] text-[var(--soft)]">{photo.caption}</p>
+              <figcaption class="selected-caption">
+                <span class="selected-fig">FIG.{String(index + 1).padStart(3, '0')}</span>
+                <h3 class="selected-title">{photo.title}</h3>
+                {photo.caption && <p class="selected-cap">{photo.caption}</p>}
+                {(photo.time || photo.location) && (
+                  <p class="selected-meta">
+                    {photo.time && <span>{formatDate(photo.time)}</span>}
+                    {photo.location && (
+                      <>
+                        {photo.time && <span class="meta-sep selected-loc-sep" aria-hidden="true">·</span>}
+                        <span class="selected-loc">{photo.location}</span>
+                      </>
                     )}
-                  </figcaption>
-                  <dl class="mt-4 font-mono text-[11.5px] tracking-[0.06em]">
-                    <div class="grid grid-cols-[110px_1fr] gap-3 items-baseline py-2 border-b border-dashed border-[var(--hair)]">
-                      <dt class="text-[var(--faint)]">{i18n.photos.author}</dt>
-                      <dd>{photoAuthor(photo, album)}</dd>
-                    </div>
-                    {
-                      photo.time && (
-                        <div class="grid grid-cols-[110px_1fr] gap-3 items-baseline py-2 border-b border-dashed border-[var(--hair)]">
-                          <dt class="text-[var(--faint)]">{i18n.photos.time}</dt>
-                          <dd>{formatDate(photo.time)}</dd>
-                        </div>
-                      )
-                    }
-                    {
-                      photo.location && (
-                        <div class="grid grid-cols-[110px_1fr] gap-3 items-baseline py-2 border-b border-dashed border-[var(--hair)]">
-                          <dt class="text-[var(--faint)]">{i18n.photos.location}</dt>
-                          <dd>{photo.location}</dd>
-                        </div>
-                      )
-                    }
-                    {
-                      photo.note && (
-                        <div class="grid grid-cols-[110px_1fr] gap-3 items-baseline py-2 border-b border-dashed border-[var(--hair)]">
-                          <dt class="text-[var(--faint)]">{i18n.photos.note}</dt>
-                          <dd class="font-sans text-[12.5px] leading-[1.8] text-[var(--soft)]">{photo.note}</dd>
-                        </div>
-                      )
-                    }
-                    {
-                      photo.tags && photo.tags.length > 0 && (
-                        <div class="grid grid-cols-[110px_1fr] gap-3 items-baseline py-2">
-                          <dt class="text-[var(--faint)]">{i18n.photos.tags}</dt>
-                          <dd class="flex flex-wrap gap-2">
-                            {photo.tags.map((tag) => (
-                              <span class="border border-[var(--accent)] rounded-full px-2.5 py-0.5 text-[var(--accent)]">{tag}</span>
-                            ))}
-                          </dd>
-                        </div>
-                      )
-                    }
-                  </dl>
-                </div>
-              </figure>
-            </article>
+                  </p>
+                )}
+                {(photo.cover || photo.highlight) && (
+                  <div class="selected-marks">
+                    {photo.cover && <Stamp text={i18n.photos.coverMark} />}
+                    {photo.highlight && <Stamp text={i18n.photos.highlightMark} />}
+                  </div>
+                )}
+              </figcaption>
+            </figure>
           ))
         }
       </div>
+
+      {/* 印样条：全卷一次看完 */}
+      <h2 class="album-sec-head reveal">
+        <strong>CONTACT SHEET</strong>
+        <span>— {i18n.photos.contactSheet}</span>
+        <span class="album-sec-aside">{i18n.photos.sheetAside.replace('{n}', String(photos.length))}</span>
+      </h2>
+
+      <div class="reveal">
+        <ContactSheet mode="album" items={sheetItems} />
+      </div>
+
+      {/* 专辑级元数据集中：替代逐张重复 */}
+      <dl class="album-meta reveal">
+        <div class="meta-cell">
+          <dt>{i18n.photos.photographer}</dt>
+          <dd>{albumAuthor(album)}</dd>
+        </div>
+        <div class="meta-cell">
+          <dt>{i18n.photos.metaDate}</dt>
+          <dd>{shotDate}</dd>
+        </div>
+        <div class="meta-cell">
+          <dt>{i18n.photos.metaLocation}</dt>
+          <dd>{locations.join(' / ')}</dd>
+        </div>
+        <div class="meta-cell">
+          <dt>{i18n.photos.metaFrames}</dt>
+          <dd>{i18n.photos.count.replace('{n}', String(photos.length))}</dd>
+        </div>
+      </dl>
+      {/* 标签带是 dl 的兄弟节点，不是 dl 的内容：<dl> 只允许 dt/dd 分组，
+          把 span 直接塞进 dl 违反内容模型。视觉上仍紧贴元数据格（间距对齐原 grid gap）。 */}
+      {tags.length > 0 && (
+        <div class="album-tags-row reveal">
+          {tags.map((tag) => (
+            <span class="album-tag">{tag}</span>
+          ))}
+        </div>
+      )}
+
+      {/* 册架续接：跨册导航的落点。页内导航由印样条承担、回索引靠面包屑，
+          这里只补「从这一卷走到另一卷」的一段。当前册不出现在自己的续接条里。 */}
+      {otherAlbums.length > 0 && (
+        <>
+          <h2 class="album-sec-head reveal album-rail-head">
+            <strong>CATALOG</strong>
+            <span>— {i18n.photos.otherAlbums}</span>
+            <span class="album-sec-aside">
+              {i18n.photos.otherAlbumsAside
+                .replace('{n}', String(otherAlbums.length))
+                .replace('{total}', String(allAlbums.length))}
+            </span>
+          </h2>
+          <div class="reveal">
+            <AlbumRail albums={otherAlbums} codes={albumCodesMap} currentId={album.id} />
+          </div>
+        </>
+      )}
     </div>
   </section>
 
@@ -174,46 +305,230 @@ const tagline = [
 </Layout>
 
 <style>
+  .album-section {
+    padding-top: clamp(40px, 6vh, 80px);
+  }
 
+  .album-sec-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin: 0 0 clamp(24px, 4vh, 36px);
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--hair);
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+  }
+  /* 册架续接条与上一段（标签带）之间留一个板块内间距；其余层头紧随上文不留。
+     必须写在 .album-sec-head 之后：同权重，靠源顺序覆盖 margin-top: 0。 */
+  .album-rail-head {
+    margin-top: clamp(40px, 7vh, 72px);
+  }
+  .album-sec-head strong {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .album-sec-aside {
+    margin-left: auto;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+
+  /* ── 拍摄手记（原 PREFACE 卷首语）──
+     2026-11-27 去档案化：撤掉两侧 faint 大引号水印与 mono 落款编号（MW-CAT-NNN · PREFACE）。
+     那两件是「卷宗」的装饰语言——引号水印把正文当「被引用的文献」，
+     落款编号把正文当「归档件」。拍摄手记是当场写下的，不是被引用、被归档的。
+     版心收 720px 并居中（作者定，2026-11-27）：手记是一页卷首，左右等宽留白才读成
+     「页边」；左对齐会在右侧留出一片没有对应物的空档。它与下方左图右注的精选层
+     轴线不同——那是有意的分层：卷首在前、图版在后，各用各的版式。 */
+  /* 层头与其他层头同宽同轴（wrap 全宽，作者定 2026-11-27）；
+     只有正文收 720px 居中，左右留白相等。 */
+  .album-preface {
+    max-width: 720px;
+    margin: 0 auto clamp(48px, 8vh, 90px);
+  }
+  /* 手记首行是拍摄日期（md 正文里的首段 blockquote），
+     走 mono 11.5px 字段行档 + faint——它是这页的「时间戳」，不是正文。
+     全局 .album-body blockquote 的 accent 引用线在这里撤掉：
+     日期不是「引文」，一条 accent 竖线会让它跟后面的 SELECTED 层头抢同一语义。
+     选择器必须用 :global()——Content 渲染的节点不带本页 scoped 属性，
+     写成普通的 `> blockquote:first-child` 匹配不到（曾因此让日期行一直挂着 accent 线）。 */
+  .album-preface > :global(blockquote:first-child) {
+    margin: 0 0 1.8em;
+    padding: 0;
+    border: none;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    color: var(--faint);
+  }
+  .album-preface > :global(blockquote:first-child) p {
+    margin: 0;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  /* ── 精选层：整幅 + 边注 ──
+     与 PLATES 的本质区别：图版卡是「卡片包图」，精选是「图 + 旁边的注」。
+     图不再被卡片包裹（没有 mat-frame、没有顶栏、没有边框），
+     边注在图右侧垂直居中——像印样册里一张放大的照片旁边写的注记。 */
+  .selected-list {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(40px, 7vh, 72px);
+    margin-bottom: clamp(48px, 8vh, 88px);
+  }
+  .selected-item {
+    display: grid;
+    /* 图占左列、上限 720px（1040 容器下即 720 + 40 间隙 + 280 边注）；
+       右侧边注吃剩余宽度、下限 200px——容器变窄时先收图，不挤边注。
+       860 以下整体改为上下布局。 */
+    grid-template-columns: minmax(0, 720px) minmax(200px, 1fr);
+    gap: clamp(24px, 3vw, 40px);
+    align-items: center;
+    margin: 0;
+    scroll-margin-top: 100px;
+  }
+  @media (max-width: 860px) {
+    .selected-item {
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+  }
+  .selected-photo {
+    background: var(--bg);
+    border: 1px solid var(--hair);
+  }
+  .selected-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    cursor: zoom-in;
+  }
+
+  .selected-fig {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--accent);
+  }
+  .selected-title {
+    margin: 10px 0 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+  }
+  .selected-cap {
+    margin: 8px 0 0;
+    font-size: 13px;
+    line-height: 1.85;
+    color: var(--soft);
+  }
+  /* 边注列是容器查询上下文：元数据行是否放得下一整行由这一列的宽度决定，
+     与视口断点无关（同为 900px 视口，图占多宽会随容器变）。 */
+  .selected-caption {
+    container-type: inline-size;
+  }
+  /* 精选边注的元数据行：mono 11.5px 字段行档，与 PageHeader tagline 同一条身份/时间线。
+     精选层保留逐张元数据——这是它跟印样条的职责分工（印样条不管元数据）。
+     作者不逐张重复（作品统一署名，作者在页头与底部集中元数据里各出现一次），
+     这里只留日期 · 地点，一条自然流：边注列放得下就单行，不足时按分隔点换行。 */
+  .selected-meta {
+    margin: 14px 0 0;
+    padding-top: 10px;
+    border-top: 1px dashed var(--hair);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    line-height: 1.7;
+    color: var(--faint);
+    overflow-wrap: anywhere;
+  }
+  .meta-sep {
+    margin-inline: 7px;
+  }
+  /* 窄边注（图还占着 720px 的中段宽度）：地址退回独立起行，
+     分隔点不再落到新行行首。当前「日期 · 地点」整行约 206px，
+     边注窄于 214px 时两行排列，否则单行。 */
+  @container (max-width: 213px) {
+    .selected-loc-sep {
+      display: none;
+    }
+    .selected-loc {
+      display: block;
+    }
+  }
+
+  /* 封面 / 高光资历标：与卷宗状态章同一枚 Stamp（方角、accent 描边、0.3em 字距）。
+     位置与数量沿原方案：留在边注里，cover / highlight 各自显示；不旋转（站主定）。
+     同列 FIG 号也是 accent，两者同一色相属有意接受：戳记靠描边与字距区分层级。 */
+  .selected-marks {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  /* ── 专辑级元数据集中 ──
+     实线顶边：它是本页的「收尾账」，与层头的发丝线拉开层级。
+     四格网格在移动端退两格——这是元数据区，不是内容区，允许紧凑。 */
+  .album-meta {
+    margin: clamp(40px, 7vh, 72px) 0 0;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 22px;
+  }
+  @media (max-width: 768px) {
+    .album-meta {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+  }
+  .meta-cell dt {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    color: var(--faint);
+  }
+  .meta-cell dd {
+    margin: 6px 0 0;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .album-tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px dashed var(--hair);
+  }
+  @media (max-width: 768px) {
+    .album-tags-row {
+      margin-top: 18px;
+    }
+  }
+  .album-tag {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+    border: 1px solid var(--hair);
+    border-radius: 999px;
+    padding: 2px 10px;
+    color: var(--soft);
+    white-space: nowrap;
+  }
 </style>
 
 <style is:global>
-  .album-body {
-    position: relative;
-    padding: clamp(26px, 4vw, 42px) clamp(28px, 5vw, 56px);
-    border-block: 1px solid var(--hair);
-  }
-  .album-body::before,
-  .album-body::after {
-    position: absolute;
-    display: grid;
-    place-items: center;
-    width: 1.7rem;
-    height: 1.7rem;
-    padding-inline: 0.25rem;
-    background: var(--bg);
-    color: var(--accent);
-    font-family: var(--font-mono);
-    font-size: clamp(1.45rem, 3vw, 2rem);
-    font-weight: 500;
-    line-height: 1;
-    pointer-events: none;
-    user-select: none;
-  }
-  .album-body::before {
-    content: '“';
-    top: 0;
-    left: 0.7rem;
-    transform: translateY(-50%);
-  }
-  .album-body::after {
-    content: '”';
-    right: 0.7rem;
-    bottom: 0;
-    transform: translateY(50%);
-  }
-  /* 影辑正文图片：正文图容器由 rehypeContentImages 统一包装（见 global.css），
-     这里只补影辑特有的纸面相框（边框 + 底色 + 节奏间距），其它图片属性走共用规则。 */
   .album-body img {
     display: block;
     max-width: 100%;

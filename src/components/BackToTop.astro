@@ -4,12 +4,11 @@
 // Copyright (c) EchoGarden (https://github.com/moewah/echogarden-astro)
 // Licensed under MIT
 import { i18n } from '@i18n';
+import Icon from '@components/Icon.astro';
 ---
 
 <button id="back-to-top" type="button" aria-label={i18n.backToTop} class="back-to-top">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M12 19V5"></path><path d="M5 12l7-7 7 7"></path>
-  </svg>
+  <Icon name="arrow-up" />
 </button>
 
 <script>
@@ -67,7 +66,7 @@ import { i18n } from '@i18n';
       background-color 0.2s,
       color 0.2s;
   }
-  .back-to-top svg {
+  .back-to-top :global(svg) {
     width: 17px;
     height: 17px;
     flex-shrink: 0;
