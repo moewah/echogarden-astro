@@ -171,11 +171,13 @@ const shotDate =
       {
         album.body?.trim() && (
           <>
-            <h2 class="album-sec-head reveal">
-              <strong>FIELD NOTES</strong>
-              <span>— {i18n.photos.preface}</span>
+            <div class="album-sec-head reveal">
+              <h2 class="album-sec-title">
+                <strong>FIELD NOTES</strong>
+                <span>— {i18n.photos.preface}</span>
+              </h2>
               <span class="album-sec-aside">{formatDate(date)}</span>
-            </h2>
+            </div>
             <div class="album-body album-preface reveal">
               <Content />
             </div>
@@ -185,13 +187,15 @@ const shotDate =
 
       {/* 精选层：整幅 + 边注。caption 完整出现在这里——印样条的小样不承担叙事，
           叙事全部集中在精选层，这是「接触印样」语言解决 caption 稀疏不均的关键。 */}
-      <h2 class="album-sec-head reveal">
-        <strong>SELECTED</strong>
-        <span>— {i18n.photos.selected}</span>
+      <div class="album-sec-head reveal">
+        <h2 class="album-sec-title">
+          <strong>SELECTED</strong>
+          <span>— {i18n.photos.selected}</span>
+        </h2>
         <span class="album-sec-aside">
           {i18n.photos.selectedAside.replace('{n}', String(selected.length)).replace('{total}', String(photos.length))}
         </span>
-      </h2>
+      </div>
 
       <div class="selected-list">
         {
@@ -238,11 +242,13 @@ const shotDate =
       </div>
 
       {/* 印样条：全卷一次看完 */}
-      <h2 class="album-sec-head reveal">
-        <strong>CONTACT SHEET</strong>
-        <span>— {i18n.photos.contactSheet}</span>
+      <div class="album-sec-head reveal">
+        <h2 class="album-sec-title">
+          <strong>CONTACT SHEET</strong>
+          <span>— {i18n.photos.contactSheet}</span>
+        </h2>
         <span class="album-sec-aside">{i18n.photos.sheetAside.replace('{n}', String(photos.length))}</span>
-      </h2>
+      </div>
 
       <div class="reveal">
         <ContactSheet mode="album" items={sheetItems} />
@@ -281,15 +287,17 @@ const shotDate =
           这里只补「从这一卷走到另一卷」的一段。当前册不出现在自己的续接条里。 */}
       {otherAlbums.length > 0 && (
         <>
-          <h2 class="album-sec-head reveal album-rail-head">
-            <strong>CATALOG</strong>
-            <span>— {i18n.photos.otherAlbums}</span>
+          <div class="album-sec-head reveal album-rail-head">
+            <h2 class="album-sec-title">
+              <strong>CATALOG</strong>
+              <span>— {i18n.photos.otherAlbums}</span>
+            </h2>
             <span class="album-sec-aside">
               {i18n.photos.otherAlbumsAside
                 .replace('{n}', String(otherAlbums.length))
                 .replace('{total}', String(allAlbums.length))}
             </span>
-          </h2>
+          </div>
           <div class="reveal">
             <AlbumRail albums={otherAlbums} codes={albumCodesMap} currentId={album.id} />
           </div>
@@ -309,6 +317,9 @@ const shotDate =
     padding-top: clamp(40px, 6vh, 80px);
   }
 
+  /* 层头 = 容器，不是标题本身：h2 只装层名，日期 / 帧数等元数据留在标题之外，
+     否则会进入标题的可访问名与文档大纲（读屏念成「FIELD NOTES — 拍摄手记 2026.12.09」）。
+     与 SecHead 同构：外层 div 负责分栏与分隔线，h2 负责语义。 */
   .album-sec-head {
     display: flex;
     align-items: baseline;
@@ -320,6 +331,15 @@ const shotDate =
     font-family: var(--font-mono);
     font-size: 12px;
     letter-spacing: 0.14em;
+  }
+  /* 层名内部仍是「器件词 + 破折号限定语」，两段之间沿用 14px 间距。
+     font: inherit 消掉 UA 对 h2 的字号与字重（1.5em / bold），改由层头统一。 */
+  .album-sec-title {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin: 0;
+    font: inherit;
   }
   /* 册架续接条与上一段（标签带）之间留一个板块内间距；其余层头紧随上文不留。
      必须写在 .album-sec-head 之后：同权重，靠源顺序覆盖 margin-top: 0。 */
