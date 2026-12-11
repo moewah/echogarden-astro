@@ -227,9 +227,14 @@ const { mode, items } = Astro.props;
   .cs-cap:not(:has(.cs-cap-text)) .cs-cap-time {
     position: static;
   }
+  /* 盖片只认「指到」或「键盘焦点」。
+     这里不能用 :focus-within：灯箱触发件是帧内的 <img>（tabIndex=0），
+     灯箱关闭会把焦点还给它，鼠标关闭也会命中，盖片就卡在打开态。
+     :has(:focus-visible) 只接键盘来的焦点（首页模式 .cs-frame 本身是 <a>，
+     键盘可直接落在它上面，所以 :focus-visible 那条不能删）。 */
   .cs-ph:hover .cs-cap,
   .cs-frame:focus-visible .cs-cap,
-  .cs-frame:focus-within .cs-cap {
+  .cs-frame:has(:focus-visible) .cs-cap {
     opacity: 1;
   }
   @media (prefers-reduced-motion: reduce) {

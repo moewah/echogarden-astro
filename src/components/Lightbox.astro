@@ -105,7 +105,11 @@ const { id = 'site-lightbox', figureDigits = 3 } = Astro.props;
     object-fit: contain;
     /* 缩放/平移全部走 pointer 事件，不许浏览器抢捏合与滚动 */
     touch-action: none;
-    transition: transform 0.2s;
+    transition: transform 0.2s, opacity 0.2s;
+  }
+  /* 换图空窗：新图未就绪时宁可露灯箱底色，也不许留着上一张的位图 */
+  .site-lightbox-img.is-loading {
+    opacity: 0;
   }
   .site-lightbox.is-zoomed .site-lightbox-img {
     cursor: grab;

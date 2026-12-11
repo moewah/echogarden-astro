@@ -129,7 +129,11 @@ export function setupLightbox(root: HTMLElement): void {
     else zoomAt(maxScale(), clientX, clientY);
   };
 
-  image.addEventListener('load', syncZoomButton);
+  image.addEventListener('load', () => {
+    image.classList.remove('is-loading');
+    syncZoomButton();
+  });
+  image.addEventListener('error', () => image.classList.remove('is-loading'));
   image.addEventListener('dblclick', (event) => {
     if (!root.hidden) toggleZoom(event.clientX, event.clientY);
   });
@@ -197,12 +201,24 @@ export function setupLightbox(root: HTMLElement): void {
   image.addEventListener('pointerup', releasePointer);
   image.addEventListener('pointercancel', releasePointer);
 
+  const resolveSrc = (src: string) => new URL(src, document.baseURI).href;
+
   const render = () => {
     const item = items[index];
     if (!item) return;
     image.classList.remove('is-broken');
-    // 同 URL 不重设 src：避免重复加载（动态图重播/闪烁）
-    if (image.src !== item.src) image.src = item.src;
+    // 同 URL 不重设 src：避免重复加载（动态图重播/闪烁）。
+    // 比较前先归一为绝对 URL——item.src 可能是 /_astro/ 相对路径，image.src 读出来永远是绝对 URL，
+    // 直接比会把「同一张图」永远判成换图。
+    if (image.src !== resolveSrc(item.src)) {
+      // 换图的空窗期：新图解码完成前 <img> 上仍留着上一张的位图，
+      // 而 open() 紧接着就取消隐藏——不处理就会先看见上一张。
+      // 先置 is-loading 让元素透明（露出灯箱底色），load 后淡入；
+      // 命中缓存的图同步就绪，不设这个态，也就不会闪。
+      image.classList.add('is-loading');
+      image.src = item.src;
+      if (image.complete && image.naturalWidth > 0) image.classList.remove('is-loading');
+    }
     image.alt = item.alt;
     number.textContent = `FIG.${String(item.no ?? index + 1).padStart(digits, '0')}`;
     title.textContent = item.title;
