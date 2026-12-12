@@ -494,7 +494,8 @@ const shotDate =
     gap: clamp(32px, 5vw, 64px);
     /* stretch：右列撑满行高，发丝竖线与正文严格等高 */
     align-items: stretch;
-    margin-bottom: clamp(48px, 8vh, 90px);
+    /* 顶层章间距统一 63（= 7vh@900，与 .album-rail-head 同式）：四章同级，一处节奏 */
+    margin-bottom: clamp(40px, 7vh, 72px);
   }
   .notes-main {
     min-width: 0;
@@ -558,7 +559,8 @@ const shotDate =
     display: flex;
     flex-direction: column;
     gap: clamp(40px, 7vh, 72px);
-    margin-bottom: clamp(48px, 8vh, 88px);
+    /* 精选块 → 接触印样层头：同顶层章间距 63（三处统一） */
+    margin-bottom: clamp(40px, 7vh, 72px);
   }
   .selected-item {
     display: grid;
