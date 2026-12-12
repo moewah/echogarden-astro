@@ -196,18 +196,25 @@ const shotDate =
     <div class="wrap">
       {
         album.body?.trim() && (
-          <>
-            <div class="album-sec-head reveal">
-              <h2 class="album-sec-title">
-                <strong>FIELD NOTES</strong>
-                <span>— {i18n.photos.preface}</span>
-              </h2>
-              <span class="album-sec-aside">{formatDate(date)}</span>
+          <div class="notes-grid reveal">
+            <div class="notes-main">
+              <div class="album-sec-head">
+                <h2 class="album-sec-title">
+                  <strong>FIELD NOTES</strong>
+                  <span>— {i18n.photos.preface}</span>
+                </h2>
+                <span class="album-sec-aside">{formatDate(date)}</span>
+              </div>
+              <div class="album-body album-preface">
+                <Content />
+              </div>
             </div>
-            <div class="album-body album-preface reveal">
-              <Content />
-            </div>
-          </>
+            {/* 右侧只有一条发丝竖线 + 竖排页边标记：纯静态、零交互、零 JS，
+                视觉上读作书页页边，不抢正文（2026-12-13 作者定） */}
+            <aside class="notes-aside" aria-hidden="true">
+              <div class="notes-edge">MW / ARCHIVE</div>
+            </aside>
+          </div>
         )
       }
 
@@ -476,9 +483,51 @@ const shotDate =
      轴线不同——那是有意的分层：卷首在前、图版在后，各用各的版式。 */
   /* 层头与其他层头同宽同轴（wrap 全宽，作者定 2026-11-27）；
      只有正文收 720px 居中，左右留白相等。 */
+  /* ── 手记层（2026-12-13 终版：发丝页边）──
+     主栏 720（层头 / 日期 / 标题 / 正文全在栏内，左缘与精选照片列 minmax(0,720px)
+     同轴）；右侧只有一条与正文等高的发丝竖线 + 竖排 mono 小字，纯静态、零交互——
+     视觉上读作书页页边，不抢正文。取代此前的「右栏章节索引 / 收缩图标」全部方案。
+     无手记（album.body 为空）时整块不渲染。860 以下单列、页边隐藏（与精选层同断点）。 */
+  .notes-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 720px) minmax(0, 1fr);
+    gap: clamp(32px, 5vw, 64px);
+    /* stretch：右列撑满行高，发丝竖线与正文严格等高 */
+    align-items: stretch;
+    margin-bottom: clamp(48px, 8vh, 90px);
+  }
+  .notes-main {
+    min-width: 0;
+  }
+  .notes-aside {
+    display: flex;
+    justify-content: flex-end;
+    border-left: 1px solid var(--hair);
+    padding-left: clamp(20px, 3vw, 32px);
+  }
+  .notes-edge {
+    writing-mode: vertical-rl;
+    align-self: flex-start;
+    padding-top: 2px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.34em;
+    line-height: 1;
+    color: var(--faint);
+    user-select: none;
+  }
+  @media (max-width: 860px) {
+    .notes-grid {
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+    .notes-aside {
+      display: none;
+    }
+  }
+  /* 手记正文：主栏已 720，居中与间距归 .notes-grid */
   .album-preface {
-    max-width: 720px;
-    margin: 0 auto clamp(48px, 8vh, 90px);
+    margin: 0;
   }
   /* 手记首行是拍摄日期（md 正文里的首段 blockquote），
      走 mono 11.5px 字段行档 + faint——它是这页的「时间戳」，不是正文。
