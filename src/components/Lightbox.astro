@@ -26,6 +26,8 @@ const { id = 'site-lightbox', figureDigits = 3 } = Astro.props;
   <button type="button" class="site-lightbox-btn site-lightbox-close" data-lightbox-close aria-label={i18n.lightbox.close}>✕</button>
   <div class="site-lightbox-stage">
     <figure class="site-lightbox-figure">
+      <!-- 垫底层：触发件正在显示的那张压缩图，点开瞬间可见（原图就绪后被淡入盖过） -->
+      <img class="site-lightbox-thumb" data-lightbox-thumb alt="" aria-hidden="true" draggable="false" />
       <img class="site-lightbox-img" data-lightbox-image alt="" draggable="false" />
     </figure>
   </div>
@@ -94,7 +96,20 @@ const { id = 'site-lightbox', figureDigits = 3 } = Astro.props;
     place-items: center;
     margin: 0;
   }
+  /* 双层叠放：垫底小样与正图同格。同一张照片比例一致，两层的 contain 盒完全重合。
+     垫底层尺寸规则与正图相同（含边框——淡入前后画框几何不变）；
+     它永远垫在下面，不撤不闪，正图就绪后被整体盖住。 */
+  .site-lightbox-thumb {
+    grid-area: 1 / 1;
+    max-width: 100%;
+    max-height: min(78vh, calc(100vh - var(--lb-rail) - 108px));
+    max-height: min(78dvh, calc(100dvh - var(--lb-rail) - 108px));
+    border: 1px solid var(--line);
+    background: var(--panel);
+    object-fit: contain;
+  }
   .site-lightbox-img {
+    grid-area: 1 / 1;
     max-width: 100%;
     /* 舞台可用高度 = 可视高度 − 横档 − 上下留白（108 = 76 + 30 + 边框 2）；
        再受 78vh 封顶保持既有观感 */

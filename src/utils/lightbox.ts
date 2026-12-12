@@ -9,6 +9,8 @@ interface LightboxItem {
   src: string;
   alt: string;
   title: string;
+  // 垫底层：触发件正在显示的那张压缩图，必在缓存——原图就绪前先让它可见
+  thumb: string;
   // 页面上的帧号（如影辑的 fig-N）。灯箱只收部分帧时，按 DOM 序数会与页面 FIG 号错位，
   // 所以 trigger 有 data-lightbox-no 就用它，没有（周刊 / 动态等）才退回 DOM 序数。
   no?: number;
@@ -30,6 +32,7 @@ function collectItems(group: string): LightboxItem[] {
         src: trigger.dataset.lightboxSrc || image.currentSrc || image.src,
         alt: image.alt,
         title: trigger.dataset.lightboxTitle || '',
+        thumb: image.currentSrc || image.src,
         no: trigger.dataset.lightboxNo ? Number(trigger.dataset.lightboxNo) : undefined,
       };
     })
@@ -49,6 +52,7 @@ function enhanceTriggers() {
 export function setupLightbox(root: HTMLElement): void {
   const stage = root.querySelector<HTMLElement>('.site-lightbox-stage');
   const image = root.querySelector<HTMLImageElement>('[data-lightbox-image]');
+  const thumb = root.querySelector<HTMLImageElement>('[data-lightbox-thumb]');
   const closeButton = root.querySelector<HTMLButtonElement>('[data-lightbox-close]');
   const prevButton = root.querySelector<HTMLButtonElement>('[data-lightbox-prev]');
   const nextButton = root.querySelector<HTMLButtonElement>('[data-lightbox-next]');
@@ -57,7 +61,7 @@ export function setupLightbox(root: HTMLElement): void {
   const number = root.querySelector<HTMLElement>('[data-lightbox-no]');
   const title = root.querySelector<HTMLElement>('[data-lightbox-title]');
   const count = root.querySelector<HTMLElement>('[data-lightbox-count]');
-  if (!stage || !image || !closeButton || !prevButton || !nextButton || !zoomButton || !zoomLabel || !number || !title || !count) return;
+  if (!stage || !image || !thumb || !closeButton || !prevButton || !nextButton || !zoomButton || !zoomLabel || !number || !title || !count) return;
 
   const digits = Number(root.dataset.figureDigits || 3);
   let items: LightboxItem[] = [];
@@ -132,6 +136,12 @@ export function setupLightbox(root: HTMLElement): void {
   image.addEventListener('load', () => {
     image.classList.remove('is-loading');
     syncZoomButton();
+    // 正图就绪 → 整卷预取起跑。armed 只在 open() 上膛，一次消费；
+    // step() 触发的 load 不重复起跑（prefetched 去重是第二道闸）。
+    if (prefetchArmed) {
+      prefetchArmed = false;
+      schedulePrefetch();
+    }
   });
   image.addEventListener('error', () => image.classList.remove('is-loading'));
   image.addEventListener('dblclick', (event) => {
@@ -203,10 +213,37 @@ export function setupLightbox(root: HTMLElement): void {
 
   const resolveSrc = (src: string) => new URL(src, document.baseURI).href;
 
+  // ===== 整卷预取：点开灯箱 = 要看这卷的原图（作者定，2026-12-11）=====
+  // 不做邻帧/方向预测——入口多是印样条随机点开，命中率撑不起猜测；
+  // 两条纪律压成本：正图优先（队列在它的 load 之后才起跑，不抢带宽）、
+  // 逐张串行 + fetchpriority=low 压在后台。saveData 一票否决。
+  const prefetched = new Set<string>();
+  let prefetchArmed = false;
+  const schedulePrefetch = () => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return;
+    const current = resolveSrc(items[index]?.src ?? '');
+    const queue = items.map((item) => resolveSrc(item.src)).filter((src) => src !== current && !prefetched.has(src));
+    const idle = (cb: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(() => cb()) : setTimeout(cb, 1));
+    const pull = () => {
+      const src = queue.shift();
+      if (!src) return;
+      prefetched.add(src);
+      const pre = new Image();
+      pre.setAttribute('fetchpriority', 'low');
+      // 单帧拉挂不阻止整卷
+      pre.onload = pre.onerror = pull;
+      pre.src = src;
+    };
+    idle(pull);
+  };
+
   const render = () => {
     const item = items[index];
     if (!item) return;
     image.classList.remove('is-broken');
+    // 垫底层同步可见：它必在缓存，当帧画出，空窗期不再露底色
+    if (thumb.src !== resolveSrc(item.thumb)) thumb.src = item.thumb;
     // 同 URL 不重设 src：避免重复加载（动态图重播/闪烁）。
     // 比较前先归一为绝对 URL——item.src 可能是 /_astro/ 相对路径，image.src 读出来永远是绝对 URL，
     // 直接比会把「同一张图」永远判成换图。
@@ -246,6 +283,12 @@ export function setupLightbox(root: HTMLElement): void {
     syncZoomButton();
     document.body.classList.add('lightbox-open');
     closeButton.focus({ preventScroll: true });
+    // 整卷预取上膛：正图走 load 起跑；正图命中缓存时 load 不来，就地起跑
+    prefetchArmed = true;
+    if (!image.classList.contains('is-loading')) {
+      prefetchArmed = false;
+      schedulePrefetch();
+    }
   };
 
   const close = () => {
