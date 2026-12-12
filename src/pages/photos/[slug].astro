@@ -319,7 +319,7 @@ const shotDate =
         </div>
         <div class="meta-cell">
           <dt>{i18n.photos.metaLocation}</dt>
-          <dd>{locations.join(' / ')}</dd>
+          <dd>{locations.length > 0 ? locations.join(' / ') : i18n.photos.metaLocationUnknown}</dd>
         </div>
         <div class="meta-cell">
           <dt>{i18n.photos.metaFrames}</dt>

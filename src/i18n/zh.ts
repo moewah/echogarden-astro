@@ -125,6 +125,8 @@ export const zh = {
     photographer: '摄影',
     metaDate: '日期',
     metaLocation: '地点',
+    // 整册照片都未填 location 时，固定汇总栏保留值位，避免空白 dd 被误读为渲染遗漏。
+    metaLocationUnknown: '未标注地点',
     metaFrames: '帧数',
     // 精选层右端注记：{n} = 精选帧数，{total} = 总帧数
     selectedAside: '{n} / {total} 帧',
