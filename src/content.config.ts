@@ -31,6 +31,17 @@ const albums = defineCollection({
       // 文案不落内容层——展示走 i18n（photos.statusOpen / photos.statusSealed）。
       // 将来真出现第三态（如「封存待续」）再迁移到 status 枚举，届时补迁移脚本。
       open: z.boolean().optional().default(false),
+      // 接触印样组织方式（持续生长卷的膨胀治理，2026-12-12）。
+      // flat 平铺（默认，封卷册的主流形态）/ years 按年倒序分组。
+      // latest（最近 N 帧渐进展开）曾实现后砍掉：分批折叠牵出锚点兜底与滚动对抗，
+      // 成本超过价值——膨胀卷用 years 组织即可，不引入第三态。
+      // 不填即 flat，既有影辑零改动。分组只改陈列：FIG 号、#fig-N 锚点、JSON-LD
+      // 均按 photos[] 原序，不随分组重排。
+      sheet: z
+        .object({
+          mode: z.enum(['flat', 'years']).default('flat'),
+        })
+        .optional(),
       photos: z
         .array(
           z.object({

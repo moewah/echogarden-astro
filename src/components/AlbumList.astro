@@ -97,6 +97,7 @@ function stripPhotos(album: Album) {
                         </h2>
                         <Stamp
                           text={album.data.open ? i18n.photos.statusOpen : i18n.photos.statusSealed}
+                          tilt
                         />
                       </div>
                       {album.data.description && <p class="shelf-desc">{album.data.description}</p>}

@@ -25,7 +25,9 @@ import {
   selectedPhotos,
   albumTagUnion,
   albumLocationUnion,
+  groupSheetByYear,
   type Album,
+  type SheetPhotoItem,
 } from '@/utils/albums';
 import { ogImage } from '@/utils/og';
 import { archiveCode } from '@/utils/archive';
@@ -119,11 +121,35 @@ const selectedIdxSet = new Set(selected.map((s) => s.index));
 // 但它们是锚点回跳精选层（已整幅展开），不开灯箱。
 // 灯箱顺序由 DOM 顺序决定——精选层在印样条之前，所以灯箱里精选帧在前。
 // 这与册内原始顺序不同，是有意的：精选是读者最先看的，灯箱「下一张」应从精选走起。
-const sheetItems = photos.map((photo, index) => ({
+const sheetItems: SheetPhotoItem[] = photos.map((photo, index) => ({
   photo,
   index,
   inSelected: selectedIdxSet.has(index),
 }));
+
+// ===== 印样条组织方式（sheet.mode）：flat 平铺 / years 按年倒序 =====
+// 分组只改陈列：FIG 号、#fig-N、JSON-LD 均按 photos[] 原序。预取范围（scope）随模式分配，
+// 精选层帧归 selected（它们的灯箱 src 就是页面已加载的压缩图，预取无成本）。
+const mode = album.data.sheet?.mode ?? 'flat';
+sheetItems.forEach((it) => {
+  it.scope = 'all';
+});
+
+// years：按年倒序分组，无 time 帧归「未标注时间」组置底；每帧 scope 记年份组
+const yearGroups = mode === 'years' ? groupSheetByYear(sheetItems) : [];
+yearGroups.forEach((g) => {
+  const scope = g.year ? `y${g.year}` : 'unknown';
+  g.items.forEach((it) => {
+    it.scope = scope;
+  });
+});
+const yearCount = yearGroups.filter((g) => g.year !== null).length;
+
+// 层头右端注记按模式分派
+const sheetAsideText =
+  mode === 'years'
+    ? i18n.photos.sheetYearsAside.replace('{n}', String(photos.length)).replace('{y}', String(yearCount))
+    : i18n.photos.sheetAside.replace('{n}', String(photos.length));
 
 // 专辑级集中元数据：替代逐张重复（地点并集 + 标签并集）
 const locations = albumLocationUnion(album);
@@ -212,6 +238,7 @@ const shotDate =
                   data-lightbox-group="album"
                   data-lightbox-title={photo.title}
                   data-lightbox-no={index + 1}
+                  data-lightbox-scope="selected"
                 />
               </div>
               <figcaption class="selected-caption">
@@ -241,18 +268,37 @@ const shotDate =
         }
       </div>
 
-      {/* 印样条：全卷一次看完 */}
+      {/* 印样条：flat 全卷平铺 / years 按年隔页 */}
       <div class="album-sec-head reveal">
         <h2 class="album-sec-title">
           <strong>CONTACT SHEET</strong>
           <span>— {i18n.photos.contactSheet}</span>
         </h2>
-        <span class="album-sec-aside">{i18n.photos.sheetAside.replace('{n}', String(photos.length))}</span>
+        <span class="album-sec-aside">{sheetAsideText}</span>
       </div>
 
-      <div class="reveal">
-        <ContactSheet mode="album" items={sheetItems} />
-      </div>
+      {
+        mode === 'years' ? (
+          yearGroups.map((group) => (
+            <section class="sheet-year reveal">
+              <h3 class="sheet-year-head">
+                <span class="yr">{group.year ?? i18n.photos.sheetUnknownTime}</span>
+                <span class="count">{i18n.photos.sheetYearCount.replace('{n}', String(group.items.length))}</span>
+                {group.start && group.end && (
+                  <span class="range">
+                    {formatDate(group.start)} — {formatDate(group.end)}
+                  </span>
+                )}
+              </h3>
+              <ContactSheet mode="album" items={group.items} />
+            </section>
+          ))
+        ) : (
+          <div class="reveal">
+            <ContactSheet mode="album" items={sheetItems} />
+          </div>
+        )
+      }
 
       {/* 专辑级元数据集中：替代逐张重复 */}
       <dl class="album-meta reveal">
@@ -354,6 +400,49 @@ const shotDate =
     margin-left: auto;
     font-size: 10.5px;
     white-space: nowrap;
+  }
+
+  /* 年份隔页（years 模式）：章节内分组，用发丝线（与层头同档），实线只留板块边界。
+     年份大字承担扫读定位，颜色用 ink——accent 留给 FIG 与器件词（§1.1 单语义）。
+     器件词只用年份数字，不加英文词（2026-12-12 作者定：元数据词越多越噪音）。
+     组间距只加在「组与组之间」：第一组紧跟层头的 margin-bottom，与其他层头一致，
+     不给层头再叠一层 padding（否则层头到首个年份的间距会翻倍）。 */
+  .sheet-year + .sheet-year {
+    padding-top: clamp(32px, 4.5vh, 52px);
+  }
+  .sheet-year-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding-bottom: 8px;
+    margin-bottom: clamp(16px, 2.2vh, 22px);
+    border-bottom: 1px solid var(--hair);
+    font-family: var(--font-mono);
+  }
+  .sheet-year-head .yr {
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+    color: var(--ink);
+  }
+  .sheet-year-head .count {
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    color: var(--faint);
+  }
+  .sheet-year-head .range {
+    margin-left: auto;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    color: var(--faint);
+    white-space: nowrap;
+  }
+  @media (max-width: 640px) {
+    /* 窄屏隐藏日期跨度，避免年份与帧数被挤压换行 */
+    .sheet-year-head .range {
+      display: none;
+    }
   }
 
   /* ── 拍摄手记（原 PREFACE 卷首语）──

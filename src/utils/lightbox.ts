@@ -11,6 +11,10 @@ interface LightboxItem {
   title: string;
   // 垫底层：触发件正在显示的那张压缩图，必在缓存——原图就绪前先让它可见
   thumb: string;
+  // 预取范围标识（影辑 sheet.mode）：years 按年份组 / flat 全卷 / 精选层归 selected。
+  // 只决定「后台替你预取哪些帧」，导航范围（灯箱箭头走全卷 DOM 序）不受它影响。
+  // 未设置（周刊 / 动态 / 旧数据）时预取整组，保持原行为。
+  scope?: string;
   // 页面上的帧号（如影辑的 fig-N）。灯箱只收部分帧时，按 DOM 序数会与页面 FIG 号错位，
   // 所以 trigger 有 data-lightbox-no 就用它，没有（周刊 / 动态等）才退回 DOM 序数。
   no?: number;
@@ -33,6 +37,7 @@ function collectItems(group: string): LightboxItem[] {
         alt: image.alt,
         title: trigger.dataset.lightboxTitle || '',
         thumb: image.currentSrc || image.src,
+        scope: trigger.dataset.lightboxScope,
         no: trigger.dataset.lightboxNo ? Number(trigger.dataset.lightboxNo) : undefined,
       };
     })
@@ -222,8 +227,18 @@ export function setupLightbox(root: HTMLElement): void {
   const schedulePrefetch = () => {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (connection?.saveData) return;
-    const current = resolveSrc(items[index]?.src ?? '');
-    const queue = items.map((item) => resolveSrc(item.src)).filter((src) => src !== current && !prefetched.has(src));
+    const currentItem = items[index];
+    const currentScope = currentItem?.scope;
+    const current = resolveSrc(currentItem?.src ?? '');
+    const queue = items
+      .filter((item) => {
+        // 预取跟展示范围走：有 scope 时只预取同组（years 按年）；
+        // 无 scope（周刊 / 动态 / 旧数据）保持整组预取。
+        if (currentScope == null) return true;
+        return item.scope === currentScope;
+      })
+      .map((item) => resolveSrc(item.src))
+      .filter((src) => src !== current && !prefetched.has(src));
     const idle = (cb: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(() => cb()) : setTimeout(cb, 1));
     const pull = () => {
       const src = queue.shift();

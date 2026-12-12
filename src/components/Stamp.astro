@@ -6,16 +6,21 @@
 
 // 戳记 STAMP：资历 / 状态标记，与分类用的胶囊标签区分语义——
 // 胶囊是「分类」，戳记是「这卷 / 这帧被处置过」。
-// 形态统一：方角、accent 描边、0.3em 字距、左 padding 大于右（盖章的左重右轻），不旋转。
+// 形态统一：方角、accent 描边、0.3em 字距、左 padding 大于右（盖章的左重右轻）。
+// 角度：默认不旋转（精选层资历标）。卷宗状态章（详情页页头 kicker 行、索引卡、
+// 册架）传 tilt，取 −3°——状态章是「给整卷盖章」，倾斜一点读作手盖；
+// 资历标（封面 / 高光）是标注，保持端正。
 // 字号锁 10.5px 微标记档，不随所在标题放大——章是附注，不是标题的一部分。
 interface Props {
   text: string;
   class?: string;
+  // 卷宗状态章（未封 / 封卷）：−3° 倾斜。资历标与其余场景保持默认不旋转。
+  tilt?: boolean;
 }
-const { text, class: className } = Astro.props;
+const { text, class: className, tilt = false } = Astro.props;
 ---
 
-<span class:list={['stamp', className]}>{text}</span>
+<span class:list={['stamp', tilt && 'stamp--tilt', className]}>{text}</span>
 
 <style>
   .stamp {
@@ -30,5 +35,9 @@ const { text, class: className } = Astro.props;
     padding: 2px 9px 2px 12px;
     opacity: 0.9;
     white-space: nowrap;
+  }
+  /* 仅详情页页头卷宗状态章：−3°。盖章的手感，角度收在小幅 */
+  .stamp--tilt {
+    transform: rotate(-3deg);
   }
 </style>

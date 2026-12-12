@@ -107,6 +107,13 @@ export const zh = {
     contactSheet: '接触印样',
     // 印样条层头右端注记：{n} = 总帧数
     sheetAside: '{n} 帧 · 点击放大',
+    // 印样条组织方式（sheet.mode）：years 按年倒序分组。
+    // years 层头注记：{n} = 总帧数，{y} = 年数
+    sheetYearsAside: '{n} 帧 · {y} 年',
+    // 年份隔页：{n} = 该年帧数（器件词只用年份数字，不加英文词）
+    sheetYearCount: '{n} 帧',
+    // 无 time 帧的归组：进末尾「未标注时间」隔页，构建不因此失败
+    sheetUnknownTime: '未标注时间',
     // 精选帧的资历标注：封面帧 / 高光帧（数据字段 cover / highlight 的可见对应）
     coverMark: '封面',
     highlightMark: '高光',

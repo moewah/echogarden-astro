@@ -21,14 +21,10 @@
 // 帧号 FIG.NNN 不再上小样，由灯箱与锚点承担。
 import PhotoImg from '@components/PhotoImg.astro';
 import { formatDate } from '@/utils/date';
-import type { Album, AlbumPhoto } from '@/utils/albums';
+import type { Album, AlbumPhoto, SheetPhotoItem } from '@/utils/albums';
 
-// 详情页模式：册内照片 + 原始索引（用于 FIG 号与锚点）
-interface DetailItem {
-  photo: AlbumPhoto;
-  index: number;
-  inSelected: boolean;
-}
+// 详情页模式：册内照片 + 原始索引（用于 FIG 号与锚点）+ 预取范围（scope 在 utils/albums 定义）
+type DetailItem = SheetPhotoItem;
 // 首页模式：跨册高光，需要所属影辑信息做回跳链接
 interface HomeItem {
   photo: AlbumPhoto;
@@ -83,6 +79,8 @@ const { mode, items } = Astro.props;
                   // （content 目录里那份 jpg，Vite 原样发到 _astro/），远程 URL 原样。
                   // 原图不参与构建压缩，也不产生新产物——点开才请求。
                   'data-lightbox-src': typeof photo.src === 'string' ? photo.src : photo.src.src,
+                  // 预取范围（years 按年份组 / flat 全卷 / 精选层归 selected）；导航范围不受影响
+                  'data-lightbox-scope': detailItem!.scope,
                 }
               : {})}
           />

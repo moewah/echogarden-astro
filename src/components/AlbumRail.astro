@@ -51,7 +51,7 @@ const moreAlbum = capped ? albums[MAX - 1] : undefined;
           </div>
           <span class="rail-band">
             <span class="rail-name">{item.data.title}</span>
-            <Stamp text={item.data.open ? i18n.photos.statusOpen : i18n.photos.statusSealed} />
+            <Stamp text={item.data.open ? i18n.photos.statusOpen : i18n.photos.statusSealed} tilt />
           </span>
           <span class="rail-meta">
             <span class="rail-code">{codes.get(item.id)}</span>

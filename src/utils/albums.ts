@@ -113,4 +113,54 @@ export function albumLocationUnion(album: Album): string[] {
   return out;
 }
 
+// ===== 接触印样组织方式（sheet.mode，2026-12-12）=====
+// 持续生长卷（open: true）随时间膨胀，平铺的「整卷一次看完」承诺会破产。
+// 三种模式只改陈列顺序与分组，不改编号：FIG 号、#fig-N 锚点、JSON-LD 均按 photos[] 原序。
+export interface SheetPhotoItem {
+  photo: AlbumPhoto;
+  index: number;
+  inSelected: boolean;
+  // 灯箱预取范围标识：years 按年份组、flat 全卷、精选层归 selected。
+  // 导航范围（灯箱箭头）不受它影响，只决定「后台替你预取哪些帧」。
+  scope?: string;
+}
 
+// 拍摄时间倒序：有 time 的优先，无 time 排后；同日按原 index 稳定兜底。
+// 年份取 ISO 年（与 formatDate 的 UTC 口径一致，避免跨年边界本地时区错位）。
+function byTimeDesc(a: SheetPhotoItem, b: SheetPhotoItem): number {
+  const ta = a.photo.time?.getTime() ?? -Infinity;
+  const tb = b.photo.time?.getTime() ?? -Infinity;
+  if (tb !== ta) return tb - ta;
+  return a.index - b.index;
+}
+// 拍摄年份：ISO 年（与 formatDate 的 UTC 口径一致，避免跨年边界本地时区错位）。
+// 仅本文件内部分组使用，不导出。
+function photoYear(photo: AlbumPhoto): number | null {
+  return photo.time ? Number(photo.time.toISOString().slice(0, 4)) : null;
+}
+
+export interface SheetYearGroup {
+  year: number | null; // null = 未标注时间，置底
+  items: SheetPhotoItem[];
+  start?: Date; // 该组最早帧（无 time 组为 undefined）
+  end?: Date; // 该组最晚帧
+}
+
+// years：按年倒序分组，年内倒序。无 time 的帧归 year=null 组，排在所有年份之后。
+export function groupSheetByYear(items: SheetPhotoItem[]): SheetYearGroup[] {
+  const map = new Map<number | null, SheetPhotoItem[]>();
+  for (const item of [...items].sort(byTimeDesc)) {
+    const year = photoYear(item.photo);
+    if (!map.has(year)) map.set(year, []);
+    map.get(year)!.push(item);
+  }
+  return [...map.entries()].map(([year, items]) => {
+    const times = items.map((i) => i.photo.time).filter((t): t is Date => t instanceof Date);
+    return {
+      year,
+      items,
+      start: times.length ? new Date(Math.min(...times.map((t) => t.getTime()))) : undefined,
+      end: times.length ? new Date(Math.max(...times.map((t) => t.getTime()))) : undefined,
+    };
+  });
+}

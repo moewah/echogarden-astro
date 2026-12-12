@@ -44,11 +44,9 @@ const dateIso = m.date.replace(/\./g, '-');
   data-time={m.createTime}
   data-pinned={m.pinned ? 'true' : undefined}
 >
-  {
-    // 折叠开关：状态源。必须是卡片的**首个子节点**——正文裁剪层与封底条按钮都用兄弟选择器（~）
-    // 读它，多包一层就失效。sr-only 只做视觉隐藏，仍可 Tab 聚焦（焦点环画到可见的 label 上）。
-    foldable && <input type="checkbox" id={`memo-fold-${m.uid}`} class="memo-fold-toggle sr-only" />
-  }
+  {/* 折叠开关不放在卡片首：放在顶部时，点封底条的「展开」按钮会让焦点跳到卡顶、
+      长卡片随之往上滚（2026-12-12 修）。开关移到封底条按钮旁（见 .memo-foot 内），
+      状态由 .moment:has(.memo-fold-toggle:…) 向下读取，不再依赖 ~ 兄弟选择器。 */}
   {/* 卡片三带：头（编号 + 置顶标记 + 日期）/ 正文 / 底（分类胶囊）。编号替代原来的头像与昵称。 */}
   <header class="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-[15px] py-3 border-b border-[var(--hair)] font-mono text-[10.5px] tracking-[0.07em] text-[var(--faint)]">
     <span class={`moment-no tracking-[0.13em] ${m.pinned ? 'font-normal text-[var(--faint)]' : 'font-semibold text-[var(--accent)]'}`}>{no}</span>
@@ -164,16 +162,21 @@ const dateIso = m.date.replace(/\./g, '-');
         }
         {
           foldable && (
-            // 「展开更多 / 收起内容」是同一个 label 的两副文案，随勾选状态互换（CSS 换字，无 JS）。
-            // ms-auto：与头行的「计数 ↔ 刷新」同构，把控件钉在封底条右端。
-            // 方向符号用 ↓ / ↑（U+2193 / U+2191）：IBM Plex Mono 自带字形、0.600em，与 mono 文字同源同宽。
-            // 自托管拆 Latin1 + Pi 两片后 U+2190–2199 整段可达（← → ↗ ↩ ↔ ✓ 已实测命中），换符号的选择面比过去宽。
-            // 别换成 ▾ ▸（U+25BE / U+25B8）或 ▼ ▲（U+25BC / U+25B2）：四个码位在两个子集里都没有字形，
-            // 只会落到系统 CJK 字体、1.000em 全宽，macOS / Windows / Linux 三种墨迹。实测已复核。
-            <label for={`memo-fold-${m.uid}`} class="memo-fold-btn ms-auto">
-              <span class="memo-fold-more">↓ {i18n.moments.foldMore}</span>
-              <span class="memo-fold-less">↑ {i18n.moments.foldLess}</span>
-            </label>
+            <>
+              {/* 折叠开关（sr-only，可 Tab 聚焦）：放在按钮旁＝点击处，焦点不跳。
+                  absolute 无 top/left，占 static position（封底条内），聚焦即滚到这里。 */}
+              <input type="checkbox" id={`memo-fold-${m.uid}`} class="memo-fold-toggle sr-only" />
+              {/* 「展开更多 / 收起内容」是同一个 label 的两副文案，随勾选状态互换（CSS 换字，无 JS）。
+                  ms-auto：与头行的「计数 ↔ 刷新」同构，把控件钉在封底条右端。
+                  方向符号用 ↓ / ↑（U+2193 / U+2191）：IBM Plex Mono 自带字形、0.600em，与 mono 文字同源同宽。
+                  自托管拆 Latin1 + Pi 两片后 U+2190–2199 整段可达（← → ↗ ↩ ↔ ✓ 已实测命中），换符号的选择面比过去宽。
+                  别换成 ▾ ▸（U+25BE / U+25B8）或 ▼ ▲（U+25BC / U+25B2）：四个码位在两个子集里都没有字形，
+                  只会落到系统 CJK 字体、1.000em 全宽，macOS / Windows / Linux 三种墨迹。实测已复核。 */}
+              <label for={`memo-fold-${m.uid}`} class="memo-fold-btn ms-auto">
+                <span class="memo-fold-more">↓ {i18n.moments.foldMore}</span>
+                <span class="memo-fold-less">↑ {i18n.moments.foldLess}</span>
+              </label>
+            </>
           )
         }
       </div>
@@ -250,8 +253,9 @@ const dateIso = m.date.replace(/\./g, '-');
       transparent calc(100% - 1lh)
     );
   }
-  /* 展开态：撤裁剪、撤遮罩，overflow 一并放开（否则展开后仍会被横向裁掉） */
-  .memo-fold-toggle:checked ~ .memo-body .memo-content--collapsible {
+  /* 展开态：撤裁剪、撤遮罩，overflow 一并放开（否则展开后仍会被横向裁掉）。
+     checkbox 在封底条内（不在卡片首），用 :has() 从卡片根向下选，不再靠 ~ 兄弟。 */
+  .moment:has(.memo-fold-toggle:checked) .memo-content--collapsible {
     max-height: none;
     overflow: visible;
     mask-image: none;
@@ -266,15 +270,15 @@ const dateIso = m.date.replace(/\./g, '-');
     color: var(--accent);
   }
   /* 焦点在 sr-only 的 checkbox 上，焦点环画到可见的 label 上 */
-  .memo-fold-toggle:focus-visible ~ .memo-foot .memo-fold-btn {
+  .moment:has(.memo-fold-toggle:focus-visible) .memo-fold-btn {
     outline: 1px solid var(--accent);
     outline-offset: 2px;
   }
   /* 同一按钮的两副文案：勾选态互换 */
-  .memo-fold-toggle:checked ~ .memo-foot .memo-fold-more {
+  .moment:has(.memo-fold-toggle:checked) .memo-fold-more {
     display: none;
   }
-  .memo-fold-toggle:not(:checked) ~ .memo-foot .memo-fold-less {
+  .moment:has(.memo-fold-toggle:not(:checked)) .memo-fold-less {
     display: none;
   }
   /* 缩略图恒为方形（aspect-square）。远程附件拿不到宽高——Memos 附件 API 不给尺寸，
