@@ -354,6 +354,28 @@ const shotDate =
 
   <Lightbox figureDigits={3} />
 
+  <script>
+    // 锚点直达校正（原项目 bug 修复，2026-12-13 从手记版式提交中摘出、与版式无关）：
+    // 原生 fragment 滚动在本页（sticky + grid + web font）的落点带噪声——实测 #fig-N
+    // 等锚点可偏 ±330px，且 smooth 下原生滚动是长动画、会覆盖早校正。
+    // 双拍写定（100 / 900ms，第二拍晚于最长原生动画）；behavior:'instant' 是规范瞬时值，
+    // 'auto' 在全局 smooth 下会继承成动画。
+    if (location.hash) {
+      function fixAnchor() {
+        const fix = () => {
+          const el = document.getElementById(location.hash.slice(1));
+          if (el) {
+            window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 100, behavior: 'instant' });
+          }
+        };
+        setTimeout(fix, 100);
+        setTimeout(fix, 900);
+      }
+      if (document.readyState === 'complete') fixAnchor();
+      else window.addEventListener('load', fixAnchor);
+    }
+  </script>
+
   <Notice />
   <Footer no={pageCode} />
 </Layout>
