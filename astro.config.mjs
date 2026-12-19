@@ -67,6 +67,9 @@ export default defineConfig({
   // 站点部署地址：canonical / og:url 等绝对 URL 的基础（RSS 与 sitemap 走 siteConfig.site.url）。
   // 默认留空（不声明 site，构建产物不含示例域名）；部署前取消注释并填入你的真实地址，例如：
   //   site: 'https://your-domain.com/',
+  // 构建缓存（含图片缓存）默认位于 ./node_modules/.astro，会随 npm ci 被删除；
+  // 挪出 node_modules 使缓存跨依赖重装存活，避免部署构建全量重编既有图片。
+  cacheDir: './.astro-cache',
   // —— 双构建 profile（见 package.json scripts）——
   //   npm run build / build:static：纯静态（BUILD_MODE=static，无 adapter，产物无 /api/memos/sync）
   //   npm run build:server：Hybrid（BUILD_MODE=server，node adapter，/api/memos/sync 由 Node 动态提供，支持 memos 增量刷新）
