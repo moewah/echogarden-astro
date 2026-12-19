@@ -14,9 +14,9 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/markdown-satteri": "^0.4.3",
+    "@astrojs/markdown-satteri": "^0.5.0",
     "@astrojs/node": "^11.1.7",
-    "astro": "7.3.8",
+    "astro": "7.5.2",
     "hast-util-to-html": "^9.0.5",
     "marked": "^18.1.0",
     "shiki": "^4.5.0"
@@ -29,7 +29,7 @@
     "typescript": "^6.0.3"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.22.0"
   },
   "license": "MIT",
   "repository": {
