@@ -2,6 +2,34 @@
 
 EchoGarden（echogarden-astro）的版本变更记录。版本号遵循语义化版本，git tag 与本文档段落一一对应。
 
+## 0.7.0 — Registration - 2026-12-31
+
+版面骨架一轮重构：裁线从视口钉回版心，阅读工具收进底部横排浮窗。代号 Registration（印刷套准 / 对版）。含内容 schema（weekly `series`）与 i18n key 变更，`siteConfig.wechat` 语义变化，升级前先看文末「升级提示」。
+
+### 新功能
+
+- **版心裁线重构**：`PageFrame` 从视口四角十字改为版心左右两道竖轨（fixed z55，与 `wrap` 盒边重合，<768px 隐藏）；套准十字收敛到顶栏底边两端与页脚收口线两端，压在「横线 × 竖轨」交点；版心几何 token 化（`--wrap-w` / `--wrap-pad` / `--frame-gutter` / `--anchor-gap`），wrap、竖轨、菜单内边距、详情页锚点全部派生，禁手写版心常量
+- **顶栏改为文档流内一格**：随页面滚走、同底透明、常态无毛玻璃；移动端下拉为覆盖层（展开态顶栏同底 backdrop-blur），跨 ≥768px 自动收起；Hero / PageHeader 撤掉为固定顶栏预留的留白
+- **底部横排阅读浮窗**：周刊与影辑详情页共用——向上滚动显示浮窗（目录 · 当前节 / 评论入口 / 分享 / AI 辅助 / 二维码），向下滚动显示方形回顶按钮，浮层打开时锁定浮窗；全局二维码退出悬浮链，改为内页浮窗的 popover 面板
+- **八渠道分享菜单 `ShareMenuPanel`**：文末 inline / 浮窗 popover 两态共用，渠道为系统 / X / Telegram / LinkedIn / Bluesky / Mastodon / 邮件 / 复制链接；AI 辅助阅读补复制成功 / 失败反馈
+- **周刊系列（轻量落地）**：`seriesConfig` 登记「系列 ID ↔ 标题」唯一事实，文章 frontmatter 只填 `series: <id>`，正文后渲染图版行续接条（封面 + 上置期号 + 标题 + 右对齐日期，零客户端 JS）；未登记降级不渲染并构建 warn，同 ID 仅一篇不渲染；模板默认空登记表
+- **阅读正文 16px**：周刊与影辑正文 15px → 16px，`text-autospace` 补中西混排留白（行宽不动：680px @16 = 42.5 字）
+
+### 精修与修复
+
+- **锚点落点校正**：`#fig-N` 等锚点改用目标自身 `scroll-margin`（`--anchor-gap` 32px），撤掉旧固定顶栏时代的 100px 硬编码；影辑详情页锚点脚本改 `scrollIntoView({ behavior: 'instant' })`
+- **悬浮链收口**：`--z-float` 56 盖过版心裁线、`--float-right` md 起自动收进右竖轨内侧；悬浮控件底色统一 `--panel`、横排浮窗与回顶高度统一 40px
+- **周刊评论入口**锚点对齐 CORR 区块标题；移动端折叠目录删除（浮窗目录接管），PC gutter 目录保持
+- **动态卡片折叠开关**移到封底条按钮旁，修点底部按钮焦点跳卡顶的问题
+- `Icon` 新增 `menu-3` / `message-circle`
+
+### 升级提示
+
+- **weekly schema 新增可选 `series` 字段**（slug 正则）：填了未在 `seriesConfig.series` 登记的 ID 会构建 warn 且不渲染系列条；同 ID 只有一篇时不渲染
+- **`siteConfig.wechat` 语义变化**：不再渲染全站右下角悬浮二维码，改为周刊 / 影辑详情页阅读浮窗的 popover 面板（`WechatQr` 组件由内页按需挂载）；`--float-qr-offset` 整链偏移机制随之删除
+- **i18n key 变动**：新增 `tools.*`（阅读浮窗）、`share.*`（分享共用）、`weekly.series` / `seriesCount`；删除 `weekly.share*` 旧键与 `wechatQr` 键（自定义翻译时同步）
+- **影辑封面小样与索引条**锚点呼吸位统一走 `--anchor-gap`，自定义 CSS 里手写的 `scroll-margin-top: 100px` 应一并调整
+
 ## 0.6.0 - 2026-12-03
 
 影辑与子页的两轮设计语言改版：接触印样、卷宗状态与序章页头。无破坏性配置变更；含 i18n key 与内容 schema 变更，升级前先看文末「升级提示」。
