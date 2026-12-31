@@ -3,13 +3,17 @@
 // Repository: https://github.com/moewah/echogarden-astro.git
 // Copyright (c) EchoGarden (https://github.com/moewah/echogarden-astro)
 // Licensed under MIT
-// 全站右下角悬浮公众号二维码入口（可控开关），点击向上展开卡片。
 import { siteConfig } from '@config/index';
 import OptImage from '@components/OptImage.astro';
 import Icon from '@components/Icon.astro';
 import { i18n } from '@i18n';
 import type { ImageMetadata } from 'astro';
 
+interface Props {
+  /** popover 唯一 id；与浮窗 QR 按钮的 popovertarget 对应 */
+  id: string;
+}
+const { id } = Astro.props;
 const { wechat } = siteConfig;
 const isLocalImage = (src: unknown): src is ImageMetadata =>
   typeof src === 'object' && src !== null && 'src' in src;
@@ -17,10 +21,19 @@ const isLocalImage = (src: unknown): src is ImageMetadata =>
 
 {
   wechat.enabled && (
-    <details class="wechat-qr">
-      <summary class="wechat-qr-trigger" aria-label={i18n.wechatQr.button}>
-        <Icon name="qrcode" />
-      </summary>
+    <div id={id} class="wechat-qr-panel reader-popover reader-popover--wide" popover="auto" role="dialog" aria-label={i18n.tools.qrTitle}>
+      <div class="reader-popover-head">
+        <span>{i18n.tools.qrTitle}</span>
+        <button
+          type="button"
+          class="reader-popover-close"
+          aria-label={i18n.tools.close}
+          popovertarget={id}
+          popovertargetaction="hide"
+        >
+          <Icon name="close" />
+        </button>
+      </div>
       <div class="wechat-qr-card">
         <span class="wechat-qr-image img-ph img-ph--asset">
           {
@@ -40,71 +53,24 @@ const isLocalImage = (src: unknown): src is ImageMetadata =>
           </>
         )}
       </div>
-    </details>
+    </div>
   )
 }
 
 <style>
-  .wechat-qr {
-    position: fixed;
-    right: 18px;
-    bottom: calc(var(--float-base) + 8px);
-    z-index: 40;
-  }
-  .wechat-qr summary {
-    list-style: none;
-  }
-  .wechat-qr summary::-webkit-details-marker {
-    display: none;
-  }
-  .wechat-qr-trigger {
-    display: grid;
-    width: var(--float-size);
-    height: var(--float-size);
-    place-items: center;
-    border: 1.5px solid var(--accent);
-    background: var(--bg);
-    color: var(--accent);
-    cursor: pointer;
-    transition: background-color 0.2s, color 0.2s, transform 0.2s ease;
-  }
-  .wechat-qr-trigger:hover,
-  .wechat-qr[open] .wechat-qr-trigger {
-    background: var(--accent);
-    color: var(--bg);
-  }
-  /* 按压态：下沉 1px（盖章手感），与全站 :active 约定一致 */
-  .wechat-qr-trigger:active {
-    transform: translateY(1px);
-    transition:
-      transform 0.12s ease,
-      background-color 0.2s,
-      color 0.2s;
-  }
-  .wechat-qr-trigger:focus-visible {
-    outline: 1.5px solid var(--accent);
-    outline-offset: 3px;
-  }
-  .wechat-qr-trigger :global(svg) {
-    width: 17px;
-    height: 17px;
+  .wechat-qr-panel {
+    padding: 0 0 12px;
   }
   .wechat-qr-card {
-    position: absolute;
-    right: calc(100% + 8px);
-    bottom: 0;
     display: flex;
-    width: 150px;
     flex-direction: column;
     align-items: center;
     gap: 7px;
-    border: 1px solid var(--line);
-    background: var(--panel);
-    padding: 10px;
+    padding: 12px 12px 0;
   }
   .wechat-qr-image {
     display: block;
-    width: 100%;
+    width: 150px;
   }
   .wechat-qr-card strong,
   .wechat-qr-card small {
@@ -137,10 +103,5 @@ const isLocalImage = (src: unknown): src is ImageMetadata =>
     color: var(--faint);
     font-size: 10px;
     letter-spacing: 0.04em;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .wechat-qr-trigger {
-      transition: none;
-    }
   }
 </style>

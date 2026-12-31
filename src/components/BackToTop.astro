@@ -13,74 +13,65 @@ import Icon from '@components/Icon.astro';
 
 <script>
   const btn = document.getElementById('back-to-top');
-  if (btn) {
-    let hideTimer = 0;
-
-    const hide = () => {
-      window.clearTimeout(hideTimer);
-      btn.classList.remove('show');
-    };
-
-    const reveal = () => {
-      window.clearTimeout(hideTimer);
-      btn.classList.add('show');
-      hideTimer = window.setTimeout(hide, 3000);
-    };
-
-    const syncVisibility = () => {
-      if (window.scrollY > 400) reveal();
-      else hide();
-    };
-
-    window.addEventListener('scroll', syncVisibility, { passive: true });
-    syncVisibility();
-
-    btn.addEventListener('click', function () {
-      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-      window.scrollTo({ top: 0, behavior });
-    });
-  }
+  btn?.addEventListener('click', () => {
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    window.scrollTo({ top: 0, behavior });
+  });
 </script>
 
 <style>
   .back-to-top {
     position: fixed;
-    right: 18px;
-    bottom: calc(var(--float-base) + var(--float-qr-offset));
-    z-index: 40;
+    right: var(--float-right);
+    bottom: var(--float-base);
+    z-index: var(--z-float);
     display: grid;
     width: var(--float-size);
     height: var(--float-size);
     place-items: center;
-    color: var(--accent);
     border: 1.5px solid var(--accent);
-    background: var(--bg);
+    background: var(--panel);
+    color: var(--accent);
     padding: 0;
     cursor: pointer;
+    visibility: hidden;
     opacity: 0;
     pointer-events: none;
     transform: translateY(10px);
     transition:
-      opacity 0.3s ease,
-      transform 0.3s ease,
+      opacity 0.22s ease,
+      transform 0.22s ease,
+      visibility 0s linear 0.22s,
       background-color 0.2s,
       color 0.2s;
   }
   .back-to-top :global(svg) {
-    width: 17px;
-    height: 17px;
+    width: var(--float-icon);
+    height: var(--float-icon);
     flex-shrink: 0;
   }
-  .back-to-top.show {
+  html[data-scroll-dir='down'] .back-to-top {
+    visibility: visible;
     opacity: 1;
     pointer-events: auto;
     transform: none;
+    transition:
+      opacity 0.22s ease,
+      transform 0.22s ease,
+      visibility 0s,
+      background-color 0.2s,
+      color 0.2s;
+  }
+  /* popover 打开时锁显浮窗，回顶隐藏，避免移动端同一行挤占 */
+  html:has(.reader-popover:popover-open) .back-to-top {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
   }
   .back-to-top:hover {
     background: var(--accent);
     color: var(--bg);
   }
-  /* 按压态：下沉 1px（盖章手感）；press 期间用快过渡，抬起后回落交给基础 0.3s 的 transform 过渡 */
   .back-to-top:active {
     transform: translateY(1px);
     transition:
@@ -89,8 +80,6 @@ import Icon from '@components/Icon.astro';
       color 0.2s;
   }
   @media (prefers-reduced-motion: reduce) {
-    .back-to-top {
-      transition: none;
-    }
+    .back-to-top { transition: none; }
   }
 </style>

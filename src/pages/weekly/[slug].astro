@@ -15,11 +15,15 @@ import Notice from '@components/sections/Notice.astro';
 import Footer from '@components/Footer.astro';
 import Lightbox from '@components/Lightbox.astro';
 import ReadingMode from '@components/ReadingMode.astro';
+import WechatQr from '@components/WechatQr.astro';
+import ShareMenuPanel from '@components/ShareMenuPanel.astro';
 import { weeklyConfig, artalkConfig, siteConfig, routesConfig } from '@config/index';
 import { i18n } from '@i18n';
 import { ogImage } from '@/utils/og';
 import { formatDate } from '@/utils/date';
 import { getSortedWeekly, adjacentWeekly, weeklyIssueLabel, weeklyAuthor, type WeeklyPost } from '@/utils/weekly';
+import { getWeeklySeries } from '@/utils/series';
+import WeeklySeries from '@components/WeeklySeries.astro';
 import { archiveCode } from '@/utils/archive';
 import { getArtalkVersionStatus } from '@/utils/artalk';
 import { umamiEvent } from '@/utils/analytics';
@@ -36,13 +40,14 @@ interface Props {
 const { post } = Astro.props;
 const { Content, headings } = await render(post);
 // 正文目录条目：h2–h6，与服务端已生成的标题 id（satteri 的 slug）一一对应。
-// 目录在构建期渲染成静态 HTML——无 JS 时折叠襟靠原生 <details> 展开、PC 靠纯 CSS 悬停开卡；
-// 脚本只在其上叠加「当前节跟踪 / 埋点 / 点击后收起 / 展开时居中当前行」。
+// 目录条目构建期渲染：PC gutter 靠 CSS 悬停展开，浮窗目录用原生 popover。
 const tocItems = headings.filter((heading) => heading.depth >= 2 && heading.depth <= 6);
 const hasToc = tocItems.length > 0;
 const tocLevel = (depth: number) => `h${depth}`;
+const initialSection = tocItems[0]?.text ?? i18n.weekly.toc;
 
 const sorted = await getSortedWeekly();
+const series = getWeeklySeries(post, sorted);
 const history = sorted.filter((p) => p.id !== post.id);
 const { prev, next } = adjacentWeekly(sorted, post.id);
 const issue = post.data.issue;
@@ -128,69 +133,27 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
             />
           </div>
 
-          {/* 移动端目录：默认折叠（PC 由右侧 gutter 的刻度轴 + 索引卡接管）。
-              折叠襟本身就是 PC 那张索引卡的同款物件：襟头 = 卡头，展开列表 = 卡内行。
-              条目与襟头计数均在构建期渲染（无 JS 也能展开、能跳），脚本只做增强。
-              2026-11-27：撤 panel 底与 line 实线框，改上下发丝线——
-              它是一份目录，不是一张需要被装裱的卡。 */}
-          <details class="weekly-contents" data-contents hidden={!hasToc}>
-            <summary>
-              <span class="weekly-contents-title">
-                <b>{i18n.weekly.toc}</b><em>{i18n.weekly.tocEn}</em>
-              </span>
-              <span class="weekly-contents-meta">
-                <span class="weekly-contents-count">{i18n.weekly.tocCount.replace('{n}', String(tocItems.length))}</span>
-                <span class="weekly-contents-action">
-                  <span class="when-closed">{i18n.weekly.tocExpand}</span><span class="when-open">{i18n.weekly.tocCollapse}</span>
-                </span>
-              </span>
-            </summary>
-            <ol class="weekly-contents-list" data-contents-list>
-              {
-                tocItems.map((item) => (
-                  <li class="weekly-contents-item" data-level={tocLevel(item.depth)}>
-                    <a class="weekly-contents-link" data-level={tocLevel(item.depth)} href={`#${item.slug}`}>
-                      {item.text}
-                    </a>
-                  </li>
-                ))
-              }
-            </ol>
-          </details>
-
           <div class="markdown-body post-body weekly-reading-body mx-auto mt-10 max-w-[680px]">
             <Content />
           </div>
 
-          <!-- 文末分享：读后才做的动作（PC 与移动一致）；读中要用的目录在封面之后（移动）/ 右侧 gutter（PC），AI 辅助在右下角悬浮 -->
-          <div class="weekly-share">
-            <div id="weekly-share-menu" class="weekly-share-menu" data-share-menu hidden role="menu" aria-label={i18n.weekly.shareMenuAria}>
-              <div class="weekly-share-menu-head">
-                <span>{i18n.weekly.shareMenuLabel}</span>
-                <span>{i18n.weekly.shareMenuCount}</span>
-              </div>
-              <div class="weekly-share-menu-grid">
-                <button type="button" class="weekly-share-channel is-primary" data-share-channel="system" data-share-label={i18n.weekly.shareSystem} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="share" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareSystem}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="x" data-share-label={i18n.weekly.shareX} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="x" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareX}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="telegram" data-share-label={i18n.weekly.shareTelegram} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="telegram" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareTelegram}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="linkedin" data-share-label={i18n.weekly.shareLinkedIn} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="linkedin" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareLinkedIn}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="bluesky" data-share-label={i18n.weekly.shareBluesky} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="bluesky" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareBluesky}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="mastodon" data-share-label={i18n.weekly.shareMastodon} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="mastodon" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareMastodon}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="email" data-share-label={i18n.weekly.shareEmail} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="mail" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareEmail}</span></button>
-                <button type="button" class="weekly-share-channel" data-share-channel="copy" data-share-label={i18n.weekly.shareCopyLink} role="menuitem"><span class="weekly-share-channel-code" aria-hidden="true"><Icon name="copy" class="weekly-share-channel-icon" /></span><span>{i18n.weekly.shareCopyLink}</span></button>
-              </div>
-            </div>
+          {series && <WeeklySeries series={series} />}
+
+          <!-- 文末分享；读中工具在底部浮窗，PC 目录仍在右侧 gutter -->
+          <div class="weekly-share" data-share-menu-row>
+            <ShareMenuPanel id="weekly-share-menu" triggerId="weekly-filing-share" mode="inline" />
             <span class="weekly-share-meta">
               <span class="weekly-share-mark" aria-hidden="true">↗</span>
               <span class="weekly-share-copy-wrap">
-                <span class="weekly-share-kicker">{i18n.weekly.shareKicker}</span>
-                <span class="weekly-share-copy" aria-live="polite">{i18n.weekly.shareArticle}</span>
+                <span class="weekly-share-kicker">{i18n.share.kicker}</span>
+                <span class="weekly-share-copy" aria-live="polite">{i18n.share.article}</span>
               </span>
             </span>
             <button
+              id="weekly-filing-share"
               type="button"
               class="weekly-share-btn"
-              aria-label={i18n.weekly.share}
+              aria-label={i18n.share.action}
               aria-controls="weekly-share-menu"
               aria-expanded="false"
               aria-haspopup="menu"
@@ -198,25 +161,25 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
               data-share-url={articleUrl}
               data-share-title={post.data.title}
               data-share-text={post.data.description}
-              data-button-label={i18n.weekly.share}
-              data-copied-label={i18n.weekly.shareCopied}
-              data-failed-label={i18n.weekly.shareFailed}
+              data-button-label={i18n.share.action}
+              data-copied-label={i18n.share.copied}
+              data-failed-label={i18n.share.failed}
               {...umamiEvent('weekly-share', { id: post.id, issue, surface: 'detail-filing' })}
             >
               <Icon name="share" />
-              <span class="weekly-share-label">{i18n.weekly.share}</span>
+              <span class="weekly-share-label">{i18n.share.action}</span>
             </button>
           </div>
 
-          {
-            post.data.tags && post.data.tags.length > 0 && (
-              <div class="mx-auto mt-9 flex max-w-[680px] flex-wrap gap-x-4 gap-y-1 font-mono text-[10.5px] tracking-[0.1em] text-[var(--faint)]">
-                {post.data.tags.map((t) => (
+          <div class="mx-auto mt-9 flex max-w-[680px] flex-wrap gap-x-4 gap-y-1 font-mono text-[10.5px] tracking-[0.1em] text-[var(--faint)]">
+            {
+              post.data.tags && post.data.tags.length > 0 && (
+                post.data.tags.map((t) => (
                   <span># {t}</span>
-                ))}
-              </div>
-            )
-          }
+                ))
+              )
+            }
+          </div>
 
           <!-- 文末版权块：页边批注形态（页面左缘竖标目 + 标签 / 条款 / 元数据三行），常显、无复制按钮。
                标签文案见 i18n.weekly.copyrightLabel，条款见 siteConfig.copyright.terms；
@@ -330,30 +293,125 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
 
       <Lightbox />
 
-      <!-- 阅读中工具（悬浮，z-40，与右下角既有悬浮件同层同形）：目录已移出悬浮链（封面之后 / 右侧 gutter），这里只剩 AI 辅助；返回顶部在最上（自动淡出不留洞） -->
-      <div class="weekly-tools">
-        <button
-          type="button"
-          class="weekly-tools-btn"
-          aria-label={i18n.weekly.aiReading}
-          data-ai-reading
-          data-button-label={i18n.weekly.aiReading}
-          data-url={articleUrl}
-          data-prompt={i18n.weekly.aiReadingPrompt}
-          data-copied-label={i18n.weekly.aiReadingCopied}
-          data-failed-label={i18n.weekly.aiReadingCopyFailed}
-          {...umamiEvent('weekly-ai-reading', { id: post.id, issue, surface: 'detail-float' })}
-        >
-          <span class="weekly-tools-icon" aria-hidden="true">
-            <Icon name="brain-ai" />
-          </span>
-          <span class="weekly-tools-icon-done" aria-hidden="true">
-            <Icon name="check" />
-          </span>
-          <span class="weekly-tools-hint weekly-tools-hint-copied" aria-hidden="true">{i18n.weekly.aiReadingCopied}</span>
-          <span class="weekly-tools-hint weekly-tools-hint-failed" aria-hidden="true">{i18n.weekly.aiReadingCopyFailed}</span>
-        </button>
+      <!-- 阅读浮窗：目录 + 评论 / 分享 / AI / 二维码 -->
+      <div class="reader-dock" role="region" aria-label={i18n.tools.readerTools} data-reader-dock>
+        <div class="reader-dock-main">
+          {
+            hasToc ? (
+              <button
+                id="weekly-dock-toc"
+                type="button"
+                class="reader-dock-open"
+                popovertarget="weekly-toc-panel"
+                aria-haspopup="dialog"
+                aria-controls="weekly-toc-panel"
+                aria-expanded="false"
+              >
+                <span class="reader-dock-default">
+                  <Icon name="menu-3" />
+                  <span class="reader-dock-copy reader-dock-mobile-label">{i18n.tools.toc}</span>
+                  <span class="reader-dock-copy reader-dock-desktop-label" data-current-label data-toc-template={i18n.tools.tocCurrent}>{i18n.tools.tocCurrent.replace('{section}', initialSection)}</span>
+                </span>
+              </button>
+            ) : (
+              <span class="reader-dock-open">
+                <Icon name="menu-3" />
+                <span class="reader-dock-copy">{pageCode} · {formatDate(post.data.date)}</span>
+              </span>
+            )
+          }
+          <span class="reader-dock-status" aria-live="polite"><Icon name="check" /><span data-status-text></span></span>
+          {
+            weeklyConfig.comments && (
+              <a class="reader-dock-action" href="#comments-section" aria-label={i18n.weekly.comments}>
+                <Icon name="message-circle" />
+              </a>
+            )
+          }
+          <button
+            id="weekly-dock-share"
+            type="button"
+            class="reader-dock-action"
+            aria-label={i18n.share.action}
+            aria-haspopup="menu"
+            aria-controls="weekly-dock-share-panel"
+            aria-expanded="false"
+            popovertarget="weekly-dock-share-panel"
+            data-share-url={articleUrl}
+            data-share-title={post.data.title}
+            data-share-text={post.data.description}
+            data-button-label={i18n.share.action}
+            data-copied-label={i18n.share.copied}
+            data-failed-label={i18n.share.failed}
+            {...umamiEvent('weekly-share', { id: post.id, issue, surface: 'detail-float' })}
+          >
+            <Icon name="share" class="reader-dock-action-idle" />
+            <Icon name="check" class="reader-dock-action-done" />
+          </button>
+          <button
+            id="weekly-dock-ai"
+            type="button"
+            class="reader-dock-action"
+            aria-label={i18n.weekly.aiReading}
+            data-ai-reading
+            data-button-label={i18n.weekly.aiReading}
+            data-url={articleUrl}
+            data-prompt={i18n.weekly.aiReadingPrompt}
+            data-copied-label={i18n.weekly.aiReadingCopied}
+            data-failed-label={i18n.weekly.aiReadingCopyFailed}
+            {...umamiEvent('weekly-ai-reading', { id: post.id, issue, surface: 'detail-float' })}
+          >
+            <Icon name="brain-ai" class="reader-dock-action-idle" />
+            <Icon name="check" class="reader-dock-action-done" />
+          </button>
+          {
+            siteConfig.wechat.enabled && (
+              <button
+                type="button"
+                class="reader-dock-action"
+                aria-label={i18n.tools.qr}
+                aria-haspopup="dialog"
+                aria-controls="weekly-qr-panel"
+                aria-expanded="false"
+                popovertarget="weekly-qr-panel"
+              >
+                <Icon name="qrcode" />
+              </button>
+            )
+          }
+        </div>
       </div>
+
+      <ShareMenuPanel id="weekly-dock-share-panel" triggerId="weekly-dock-share" mode="popover" />
+      <WechatQr id="weekly-qr-panel" />
+
+      {
+        hasToc && (
+          <div id="weekly-toc-panel" class="weekly-dock-toc reader-popover reader-popover--wide" popover="auto" role="dialog" aria-label={i18n.weekly.toc}>
+            <div class="reader-popover-head reader-popover-head--line">
+              <span><b>{i18n.weekly.tocEn}</b> — {i18n.weekly.toc}</span>
+              <span class="reader-popover-head-right">
+                <button type="button" class="reader-popover-close" aria-label={i18n.tools.close} popovertarget="weekly-toc-panel" popovertargetaction="hide">
+                  <Icon name="close" />
+                </button>
+              </span>
+            </div>
+            <ol class="reader-toc-list" data-dock-toc-list>
+              {
+                tocItems.map((item) => (
+                  <li data-level={tocLevel(item.depth)}>
+                    <a data-level={tocLevel(item.depth)} href={`#${item.slug}`}>{item.text}</a>
+                  </li>
+                ))
+              }
+            </ol>
+            <div class="dock-toc-foot">
+              <span>{i18n.weekly.tocCount.replace('{n}', String(tocItems.length))}</span>
+              <span>{i18n.weekly.tocEn}</span>
+            </div>
+          </div>
+        )
+      }
 
 
       <aside class="weekly-history mx-auto mt-12 max-w-[680px]">
@@ -429,7 +487,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
       {
         weeklyConfig.comments && (
 
-          <div class="weekly-comments detail-appendix mx-auto mt-[clamp(56px,8vh,90px)] max-w-[680px]">
+          <div id="comments-section" class="weekly-comments detail-appendix mx-auto mt-[clamp(56px,8vh,90px)] max-w-[680px]">
             <SecHead no="CORR" title={i18n.weekly.comments} en={i18n.weekly.commentsEn} />
             <div class="border border-[var(--line)] bg-[var(--panel)]">
               <div class="px-5 py-6">
@@ -488,74 +546,6 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     border-top: 1px solid var(--hair);
     border-bottom: 1px solid var(--hair);
     padding: 10px 2px;
-  }
-  .weekly-share-menu {
-    position: absolute;
-    right: 13px;
-    bottom: calc(100% + 7px);
-    z-index: 10;
-    width: min(276px, calc(100vw - 40px));
-    border: 1px solid var(--line);
-    background: var(--panel);
-    color: var(--ink);
-  }
-  .weekly-share-menu-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    border-bottom: 1px solid var(--hair);
-    padding: 10px 12px 8px;
-    color: var(--faint);
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    letter-spacing: 0.14em;
-  }
-  .weekly-share-menu-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .weekly-share-channel {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    border: 0;
-    border-bottom: 1px solid var(--hair);
-    background: transparent;
-    color: var(--soft);
-    cursor: pointer;
-    gap: 5px;
-    padding: 10px 11px;
-    text-align: left;
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    letter-spacing: 0.04em;
-  }
-  .weekly-share-channel:nth-child(odd) {
-    border-right: 1px solid var(--hair);
-  }
-  .weekly-share-channel:nth-last-child(-n + 2) {
-    border-bottom: 0;
-  }
-  .weekly-share-channel:hover,
-  .weekly-share-channel:focus-visible,
-  .weekly-share-channel.is-primary {
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-    color: var(--accent);
-  }
-  .weekly-share-channel:focus-visible {
-    outline: 1px solid var(--accent);
-    outline-offset: -2px;
-  }
-  .weekly-share-channel-code {
-    flex: none;
-    min-width: 27px;
-    color: var(--accent);
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-  }
-  .weekly-share-channel-icon {
-    width: 13px;
-    height: 13px;
   }
   .weekly-share-meta {
     display: flex;
@@ -633,9 +623,6 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     .weekly-share {
       gap: 11px 12px;
       padding-right: 10px;
-    }
-    .weekly-share-menu {
-      right: 10px;
     }
     .weekly-share-meta {
       flex: 1 1 auto;
@@ -814,235 +801,30 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     }
   }
 
-  /* 阅读中工具（悬浮，z-40）：与右下角既有悬浮件（返回顶部 / 公众号）同层同形；
-     坐标全部派生自全局悬浮链变量（global.css），整链随公众号开关统一让位，见链上注释 */
-  .weekly-tools {
-    position: fixed;
-    right: 18px;
-    bottom: calc(var(--float-base) + var(--float-qr-offset));
-    z-index: 40;
+  /* 浮窗目录面板 */
+  .weekly-dock-toc .reader-popover-head b { color: var(--ink); font-weight: 600; }
+  .weekly-dock-toc li[data-level='h3'] a {
+    padding-left: 20px;
+    color: var(--faint);
+    font-size: 10.5px;
+  }
+  .weekly-dock-toc li[data-level] a:hover,
+  .weekly-dock-toc li[data-level] a:focus-visible { color: var(--accent); }
+  .weekly-dock-toc .dock-toc-foot {
     display: flex;
-    flex-direction: column;
-    gap: 8px;
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(10px);
-    transition: opacity 0.3s ease, transform 0.3s ease;
-  }
-  .weekly-tools.show {
-    opacity: 1;
-    pointer-events: auto;
-    transform: none;
-  }
-  /* 返回顶部是全局组件（Layout 挂载），在本页上移到工具组之上：目录已移出悬浮链（封面下 / 右侧 gutter），
-     工具组只剩 AI 辅助一件，所以任何宽度都是「链底 + 一步」。它滚动停止 3 秒后自动淡出，放在链顶消失时不会在链中留洞 */
-  #back-to-top {
-    bottom: calc(var(--float-base) + var(--float-qr-offset) + var(--float-step));
-  }
-  .weekly-tools-btn {
-    position: relative;
-    display: grid;
-    width: var(--float-size);
-    height: var(--float-size);
-    place-items: center;
-    border: 1.5px solid var(--accent);
-    background: var(--bg);
-    color: var(--accent);
-    padding: 0;
-    cursor: pointer;
-    transition: background-color 0.2s, color 0.2s, transform 0.2s ease;
-  }
-  .weekly-tools-btn:hover,
-  .weekly-tools-btn:focus-visible,
-  .weekly-tools-btn[data-state='copied'] {
-    background: var(--accent);
-    color: var(--bg);
-  }
-  /* 按压态：下沉 1px（盖章手感），与全站 :active 约定一致 */
-  .weekly-tools-btn:active {
-    transform: translateY(1px);
-    transition:
-      transform 0.12s ease,
-      background-color 0.2s,
-      color 0.2s;
-  }
-  .weekly-tools-btn:focus-visible {
-    outline: 1.5px solid var(--accent);
-    outline-offset: 3px;
-  }
-  .weekly-tools-btn[hidden] {
-    display: none;
-  }
-  .weekly-tools-btn svg {
-    width: 17px;
-    height: 17px;
-    flex-shrink: 0;
-  }
-  /* 复制成功后换勾：状态由既有 JS 的 data-state 驱动，图标切换走 CSS，不新增 JS */
-  .weekly-tools-icon-done {
-    display: none;
-  }
-  .weekly-tools-btn[data-state='copied'] .weekly-tools-icon {
-    display: none;
-  }
-  .weekly-tools-btn[data-state='copied'] .weekly-tools-icon-done {
-    display: grid;
-    place-items: center;
-  }
-  /* 剪贴板动作没有可见结果，用左侧一枚小标签补一句（无过渡，不引入动效） */
-  .weekly-tools-hint {
-    display: none;
-    position: absolute;
-    right: calc(100% + 8px);
-    top: 50%;
-    transform: translateY(-50%);
-    border: 1px solid var(--line);
-    padding: 6px 10px;
-    background: var(--panel);
-    color: var(--soft);
+    justify-content: space-between;
+    border-top: 1px solid var(--hair);
+    padding: 8px 12px;
+    color: var(--faint);
     font-family: var(--font-mono);
     font-size: 10.5px;
     letter-spacing: 0.08em;
-    white-space: nowrap;
-    pointer-events: none;
-  }
-  .weekly-tools-btn[data-state='copied'] .weekly-tools-hint-copied,
-  .weekly-tools-btn[data-state='failed'] .weekly-tools-hint-failed {
-    display: block;
-  }
-  /* ── 移动端目录（<1024）：封面之后，默认折叠 ──
-     2026-11-27 减重：撤 panel 底与 line 实线框，改上下两道发丝线。
-     它是一份目录，不是一张需要被装裱的卡——旧版把它做成索引卡，
-     与它下面真正的内容（正文）抢同一个视觉层级。
-     PC 由右侧 gutter 接管后这里整块让位。 */
-  .weekly-contents {
-    /* 与封面、正文同一版心（680，2026-11-28 统一）：
-       此前封面与目录随 article 取 720、提要/正文取 680，四段文字在 20px/侧之间来回跳，
-       左缘读成锯齿。封面那 20px 的外扩不足以读成「图版外扩」，只读成没对齐；
-       而 PC gutter 的定位本来就按 680 版心算（50% + 340），680 才是这里的基准。 */
-    margin: 32px 0 0;
-    border-top: 1px solid var(--hair);
-    border-bottom: 1px solid var(--hair);
-  }
-  .weekly-contents > summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 11px 2px;
-    list-style: none;
-    cursor: pointer;
-  }
-  .weekly-contents > summary::-webkit-details-marker {
-    display: none;
-  }
-  .weekly-contents > summary::marker {
-    content: '';
-  }
-  .weekly-contents > summary:focus-visible {
-    outline: 1.5px solid var(--accent);
-    outline-offset: -4px;
-  }
-  .weekly-contents[open] > summary {
-    border-bottom: 1px solid var(--hair);
-  }
-  .weekly-contents-title {
-    display: inline-flex;
-    min-width: 0;
-    align-items: baseline;
-    gap: 8px;
-    font-family: var(--font-mono);
-    font-size: 11.5px;
-    letter-spacing: 0.14em;
-  }
-  .weekly-contents-title b {
-    color: var(--ink);
-    font-weight: 600;
-  }
-  .weekly-contents-title em {
-    color: var(--faint);
-    font-size: 10.5px;
-    font-style: normal;
-    font-weight: 400;
-    letter-spacing: 0.18em;
-  }
-  .weekly-contents-meta {
-    display: inline-flex;
-    flex: none;
-    align-items: baseline;
-    gap: 10px;
-    color: var(--faint);
-    font-family: var(--font-mono);
-    font-size: 11.5px;
-    letter-spacing: 0.1em;
-  }
-  .weekly-contents-count {
-    font-size: 10.5px;
-  }
-  .weekly-contents-action {
-    color: var(--soft);
-  }
-  .weekly-contents > summary:hover .weekly-contents-action {
-    color: var(--accent);
-  }
-  .weekly-contents .when-open {
-    display: none;
-  }
-  .weekly-contents[open] .when-open {
-    display: inline;
-  }
-  .weekly-contents[open] .when-closed {
-    display: none;
-  }
-  .weekly-contents-list {
-    max-height: 52vh;
-    margin: 0;
-    padding: 0;
-    overflow-y: auto;
-    list-style: none;
-  }
-  .weekly-contents-link {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    border-bottom: 1px solid var(--hair);
-    padding: 9px 2px;
-    color: var(--soft);
-    font-family: var(--font-mono);
-    font-size: 11.5px;
-    letter-spacing: 0.04em;
-    line-height: 1.6;
-    text-decoration: none;
-    transition: color 0.2s ease;
-  }
-  .weekly-contents-item:last-child .weekly-contents-link {
-    border-bottom: 0;
-  }
-  /* 行内不带序号，层级只靠缩进：h3 整行内推一档（移动襟 20px） */
-  .weekly-contents-item[data-level='h3'] .weekly-contents-link {
-    padding-left: 22px;
-    color: var(--faint);
-    font-size: 10.5px;
-  }
-  /* 悬停/聚焦一律升 accent，不分层级——两件事要同时成立：
-     ① 必须排在 h3 基色规则之后；② 必须带上同等特异性的层级选择器。
-     否则 .weekly-contents-item[data-level='h3'] .weekly-contents-link（0,3,0）
-     会盖过 .weekly-contents-link:hover（0,2,0），h3 行永远不会升色 */
-  .weekly-contents-link:hover,
-  .weekly-contents-link:focus-visible,
-  .weekly-contents-item[data-level] .weekly-contents-link:hover,
-  .weekly-contents-item[data-level] .weekly-contents-link:focus-visible {
-    color: var(--accent);
-  }
-  /* 当前节在移动端只做语义标记（aria-current 供脚本把该行滚进视野、屏幕阅读器报「当前」），
-     不上色：目录是拿来跳的，不是进度条；accent 在这里只给交互（悬停 / 聚焦） */
-  @media (min-width: 1024px) {
-    .weekly-contents {
-      display: none;
-    }
   }
   .weekly-reading-body :is(h2, h3, h4, h5, h6) {
-    scroll-margin-top: 100px;
+    scroll-margin-top: var(--anchor-gap);
+  }
+  .weekly-comments {
+    scroll-margin-top: var(--anchor-gap);
   }
   .weekly-rss-mark {
     flex: none;
@@ -1092,19 +874,16 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     border-color: var(--accent);
     color: var(--accent);
   }
-  .ai-reading-copy-buffer,
-  .weekly-share-copy-buffer {
+  .ai-reading-copy-buffer {
     position: fixed;
     top: -1000px;
     left: -1000px;
     opacity: 0;
   }
-  /* ── PC 目录（≥1024）：wrap 之内、680 版心之外的 gutter ──
-     静止：贴版心右缘 +18px 的一条竖发丝线 + 向右的小刻度（h2 长 / h3 短，当前节 accent）。
-     悬停：整张索引卡向右滑出，允许伸出 wrap 之外；卡片右缘由 min(0px, 50vw - 704px) 钳在视口内（--toc-shift）。
-     两态都落在 gutter，不压正文；钳制预先写进变量，滑出动画从左移后的位置起步，不会先闪出视口。
-     340 = 阅读版心 680 的一半，18 = 版心右缘到 gutter 的留白 */
+  /* PC 目录（≥1024）：轴线位于文章右缘与右裁线中点，悬停展开索引卡。
+     margin-left 的 163px = (340 + min(50vw - 12px, 580px)) / 2 - 轴线 left 7px。 */
   .weekly-toc {
+    --toc-mid: min(25vw - 6px, 290px);
     display: none;
   }
   .weekly-toc[hidden] {
@@ -1114,6 +893,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     .weekly-toc:not([hidden]) {
       position: absolute;
       inset: 0;
+      z-index: 56;
       display: block;
       pointer-events: none;
     }
@@ -1121,7 +901,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
       position: sticky;
       top: 32vh;
       width: 28px;
-      margin-left: calc(50% + 340px + 18px);
+      margin-left: calc(50% + 163px + var(--toc-mid));
       pointer-events: auto;
     }
   }
@@ -1182,15 +962,10 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     outline: 1.5px solid var(--accent);
     outline-offset: 3px;
   }
-  /* 卡与轴之间的 12px 是悬停热区桥：指针从轴移向卡的过程中不断链。
-
-     视口钳制（纯几何，不靠 JS 实测）：卡允许伸出 wrap，但不许溢出视口。
-     轴左缘恒等于 50vw + 358（wrap 恒居中 ⇒ 版面中线 = 50vw，再 + 340 版心半边 + 18 留白），
-     卡的自然右缘 = 轴左缘 + 28（轴宽）+ 286（卡宽）= 50vw + 672。
-     所以溢出量只由视口宽度决定，一条 min() 就能钳住：704 = 672 + 32（16 安全边距 + 16 预留经典滚动条——vw 含滚动条）。
-     不用 JS 实测是因为 :hover 可能在不触发 pointerenter 的情况下生效（内容滚到静止指针下方），事件式测量会漏。 */
+  /* 12px 是轴与卡之间的悬停热区桥；右界按右裁线用 --toc-shift 钳制。 */
   .weekly-toc-cardwrap {
-    --toc-shift: min(0px, calc(50vw - 704px));
+    /* 卡右缘 = 中轴 + 477px + min(25vw - 6px, 290px)；距右裁线保留 8px（+1px 取整缓冲）。 */
+    --toc-shift: min(0px, calc(100vw - max(12px, 50vw - 580px) - (50vw + 477px + var(--toc-mid)) - 9px));
     position: absolute;
     top: 50%;
     left: 100%;
@@ -1207,9 +982,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     visibility: visible;
     transform: translate(var(--toc-shift), -50%);
   }
-  /* 2026-11-27 减重：panel 底 + line 实线框 → 纸面底（--bg）+ 发丝线框。
-     卡片要浮在正文之上（1024–1408px 会被视口钳制到版心边缘），
-     所以不能完全无底无框；但它的层级应低于正文，不必用档案卡的实线。 */
+  /* 悬停卡可能被右裁线钳到正文上方，需要纸面底与发丝线框，不用档案卡实线。 */
   .weekly-toc-card {
     display: flex;
     max-height: 62vh;
@@ -1256,13 +1029,13 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
   .weekly-toc-carditem:last-child .weekly-toc-cardlink {
     border-bottom: 0;
   }
-  /* 行内不带序号，层级只靠缩进：h3 整行内推一档（卡内 20px），与移动端折叠襟同一套语法 */
+  /* h3 行缩进一档，颜色与字号弱化 */
   .weekly-toc-carditem[data-level='h3'] .weekly-toc-cardlink {
     padding-left: 32px;
     color: var(--faint);
     font-size: 10.5px;
   }
-  /* 为什么排在 h3 基色规则之后并重复层级选择器：同移动端折叠襟的说明（特异性） */
+  /* 必须排在 h3 基色规则之后，hover 才能覆盖层级颜色 */
   .weekly-toc-cardlink:hover,
   .weekly-toc-cardlink:focus-visible,
   .weekly-toc-carditem[data-level] .weekly-toc-cardlink:hover,
@@ -1276,9 +1049,7 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
   @media (prefers-reduced-motion: reduce) {
     .weekly-toc-tick::before,
     .weekly-toc-cardwrap,
-    .weekly-contents-link,
-    .weekly-tools,
-    .weekly-tools-btn {
+    .weekly-dock-toc a {
       transition: none;
     }
   }
@@ -1288,8 +1059,11 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
 <script>
   const weeklyBody = document.querySelector<HTMLElement>('.weekly-reading-body');
   const weeklyToc = document.querySelector<HTMLElement>('.weekly-toc');
-  const weeklyContents = document.querySelector<HTMLDetailsElement>('[data-contents]');
-  const weeklyContentsList = document.querySelector<HTMLOListElement>('[data-contents-list]');
+  const weeklyDock = document.querySelector<HTMLElement>('[data-reader-dock]');
+  const weeklyDockToc = document.getElementById('weekly-toc-panel') as HTMLElement | null;
+  const weeklyDockTocList = weeklyDockToc?.querySelector<HTMLOListElement>('[data-dock-toc-list]');
+  const weeklyCurrentLabel = weeklyDock?.querySelector<HTMLElement>('[data-current-label]');
+  const weeklyStatusText = weeklyDock?.querySelector<HTMLElement>('[data-status-text]');
   const weeklyHeadings = weeklyBody ? [...weeklyBody.querySelectorAll<HTMLElement>('h2, h3, h4, h5, h6')] : [];
 
   const trackTocClick = (level: string) => {
@@ -1303,12 +1077,9 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     }
   };
 
-  // 目录行是构建期渲染的（无 JS 也能展开、能跳），这里只把「同一小节的三份锚点」聚成一组，
-  // 供当前节跟踪统一打 aria-current：gutter 刻度 / 索引卡行 / 折叠襟行。
+  // 同步当前节、埋点与面板收起。
   if (weeklyHeadings.length > 0) {
     const tocRows = weeklyHeadings.map((heading) => ({ heading, links: [] as HTMLAnchorElement[] }));
-    // 一次遍历建 href → 组 的映射，不用把 id 拼进选择器（标题 id 来自 slug，理论上可能带引号 /
-    // 反斜杠，拼错就是一个 SyntaxError 把整块脚本带进沟里）
     const rowsByHash = new Map(tocRows.map((row) => [`#${row.heading.id}`, row.links]));
     document.querySelectorAll<HTMLAnchorElement>('a[data-level]').forEach((link) => {
       rowsByHash.get(link.getAttribute('href') ?? '')?.push(link);
@@ -1322,6 +1093,11 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
           else link.removeAttribute('aria-current');
         });
       });
+      if (weeklyCurrentLabel) {
+        const template = weeklyCurrentLabel.dataset.tocTemplate ?? '{section}';
+        const section = heading.textContent?.trim() || weeklyCurrentLabel.textContent || '';
+        weeklyCurrentLabel.textContent = template.replace('{section}', section);
+      }
     };
 
     const currentHeading = weeklyHeadings.reduce(
@@ -1341,41 +1117,27 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
     );
     weeklyHeadings.forEach((heading) => observer.observe(heading));
 
-    // 埋点与折叠襟行为走委托：条目是服务端渲染的，不逐行绑监听。
-    // 折叠襟里的链接点击后收起襟页，免得挡住刚落位的正文（刻度与索引卡不动，它们是悬停驱动的）
     const onTocClick = (event: Event) => {
       const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a[data-level]');
-      if (!link || !weeklyToc?.contains(link) && !weeklyContents?.contains(link)) return;
+      if (!link || (!weeklyToc?.contains(link) && !weeklyDockToc?.contains(link))) return;
       trackTocClick(link.dataset.level ?? '');
-      if (weeklyContents?.contains(link)) weeklyContents.open = false;
+      if (weeklyDockToc?.contains(link) && weeklyDockToc.matches(':popover-open')) weeklyDockToc.hidePopover();
     };
     weeklyToc?.addEventListener('click', onTocClick);
-    weeklyContents?.addEventListener('click', onTocClick);
+    weeklyDockToc?.addEventListener('click', onTocClick);
 
-    // 折叠襟展开时把当前节滚进列表视野（只滚列表，不带动整页跳）
-    weeklyContents?.addEventListener('toggle', () => {
-      if (!weeklyContents.open || !weeklyContentsList) return;
-      const current = weeklyContentsList.querySelector<HTMLElement>('[aria-current="location"]');
+    // 面板展开时把当前节滚进列表视野（只滚列表，不带动整页跳）
+    weeklyDockToc?.addEventListener('toggle', () => {
+      if (!weeklyDockToc.matches(':popover-open') || !weeklyDockTocList) return;
+      const current = weeklyDockTocList.querySelector<HTMLElement>('[aria-current="location"]');
       if (!current) return;
-      const listRect = weeklyContentsList.getBoundingClientRect();
-      const rowTop = current.getBoundingClientRect().top - listRect.top + weeklyContentsList.scrollTop;
-      weeklyContentsList.scrollTop = Math.max(
+      const listRect = weeklyDockTocList.getBoundingClientRect();
+      const rowTop = current.getBoundingClientRect().top - listRect.top + weeklyDockTocList.scrollTop;
+      weeklyDockTocList.scrollTop = Math.max(
         0,
-        rowTop - weeklyContentsList.clientHeight / 2 + current.offsetHeight / 2,
+        rowTop - weeklyDockTocList.clientHeight / 2 + current.offsetHeight / 2,
       );
     });
-
-    // 索引卡的视口钳制是纯 CSS 的（见 .weekly-toc-cardwrap 的 --toc-shift），不在这里实测
-  }
-
-  // 悬浮工具组：滚动进入正文后淡入（与返回顶部同阈值 400），不自动淡出
-  const weeklyTools = document.querySelector<HTMLElement>('.weekly-tools');
-  if (weeklyTools) {
-    const syncTools = () => {
-      weeklyTools.classList.toggle('show', window.scrollY > 400);
-    };
-    window.addEventListener('scroll', syncTools, { passive: true });
-    syncTools();
   }
 
   const aiReadingButtons = document.querySelectorAll<HTMLButtonElement>('[data-ai-reading]');
@@ -1391,9 +1153,11 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
       window.clearTimeout(resetTimer);
       aiReadingButton.dataset.state = state;
       aiReadingButton.setAttribute('aria-label', state === 'copied' ? copiedLabel : state === 'failed' ? failedLabel : buttonLabel);
-      if (state) {
-        resetTimer = window.setTimeout(() => setAiReadingState(''), 2200);
+      weeklyDock?.setAttribute('data-state', state);
+      if (weeklyStatusText) {
+        weeklyStatusText.textContent = state === 'copied' ? copiedLabel : state === 'failed' ? failedLabel : '';
       }
+      if (state) resetTimer = window.setTimeout(() => setAiReadingState(''), 2200);
     };
 
     const copyPrompt = async (text: string) => {
@@ -1423,137 +1187,6 @@ const artalkVersionStatus = weeklyConfig.comments ? await getArtalkVersionStatus
         setAiReadingState('copied');
       } catch {
         setAiReadingState('failed');
-      }
-    });
-  });
-
-  const shareButtons = document.querySelectorAll<HTMLButtonElement>('[data-share-url]');
-  shareButtons.forEach((shareButton) => {
-    const shareRow = shareButton.closest<HTMLElement>('.weekly-share');
-    const label = shareButton.querySelector<HTMLElement>('.weekly-share-label');
-    const copyLabel = shareRow?.querySelector<HTMLElement>('.weekly-share-copy');
-    const menu = shareRow?.querySelector<HTMLElement>('[data-share-menu]');
-    const url = shareButton.dataset.shareUrl || '';
-    const title = shareButton.dataset.shareTitle || '';
-    const text = shareButton.dataset.shareText || '';
-    const buttonLabel = shareButton.dataset.buttonLabel || '';
-    const copiedLabel = shareButton.dataset.copiedLabel || '';
-    const failedLabel = shareButton.dataset.failedLabel || '';
-    const defaultCopyLabel = copyLabel?.textContent || '';
-    let resetTimer = 0;
-
-    const setShareState = (state: 'copied' | 'failed' | '') => {
-      window.clearTimeout(resetTimer);
-      shareButton.dataset.state = state;
-      const nextLabel = state === 'copied' ? copiedLabel : state === 'failed' ? failedLabel : buttonLabel;
-      if (label) label.textContent = nextLabel;
-      if (copyLabel) copyLabel.textContent = nextLabel === buttonLabel ? defaultCopyLabel : nextLabel;
-      shareButton.setAttribute('aria-label', nextLabel);
-      if (state) resetTimer = window.setTimeout(() => setShareState(''), 2200);
-    };
-
-    const setMenuState = (isOpen: boolean) => {
-      if (!menu) return;
-      menu.hidden = !isOpen;
-      shareButton.setAttribute('aria-expanded', String(isOpen));
-    };
-
-    const copyUrl = async () => {
-      try {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(url);
-          return;
-        }
-      } catch {
-        // 非安全上下文或剪贴板权限失败时，继续尝试 textarea 兼容方案。
-      }
-      const buffer = document.createElement('textarea');
-      buffer.className = 'weekly-share-copy-buffer';
-      buffer.value = url;
-      buffer.setAttribute('readonly', '');
-      document.body.append(buffer);
-      buffer.select();
-      const copied = (document as any).execCommand('copy');
-      buffer.remove();
-      if (!copied) throw new Error('Clipboard unavailable');
-    };
-
-    const shareWithSystem = async () => {
-      if (typeof navigator.share === 'function') {
-        try {
-          await navigator.share({ title, text, url });
-          return;
-        } catch (error) {
-          if (error instanceof Error && error.name === 'AbortError') return;
-          setShareState('failed');
-          return;
-        }
-      }
-
-      try {
-        await copyUrl();
-        setShareState('copied');
-      } catch {
-        setShareState('failed');
-      }
-    };
-
-    const openChannel = (channel: string) => {
-      const encodedUrl = encodeURIComponent(url);
-      const encodedTitle = encodeURIComponent(title);
-      const encodedText = encodeURIComponent(text ? `${title} — ${text}` : title);
-      const encodedArticle = encodeURIComponent(`${title}\n${url}`);
-      const channelUrls: Record<string, string> = {
-        x: `https://x.com/intent/tweet?url=${encodedUrl}&text=${encodedText}`,
-        telegram: `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`,
-        linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
-        bluesky: `https://bsky.app/intent/compose?text=${encodedArticle}`,
-        mastodon: `https://share.joinmastodon.org/?text=${encodedArticle}`,
-        email: `mailto:?subject=${encodedTitle}&body=${encodeURIComponent(`${text}\n\n${url}`)}`,
-      };
-      const shareUrl = channelUrls[channel];
-      if (!shareUrl) return;
-      window.open(shareUrl, '_blank', 'noopener,noreferrer');
-    };
-
-    shareButton.addEventListener('click', () => {
-      if (!menu) {
-        void shareWithSystem();
-        return;
-      }
-      // setMenuState 的入参是「目标展开态」，而按钮点击的目标态 = 当前隐藏态；
-      // hidden 在 TS 6 的 DOM 类型里是 boolean | "until-found"，两者都算隐藏
-      setMenuState(menu.hidden !== false);
-    });
-
-    menu?.querySelectorAll<HTMLButtonElement>('[data-share-channel]').forEach((channelButton) => {
-      channelButton.addEventListener('click', async () => {
-        const channel = channelButton.dataset.shareChannel || '';
-        setMenuState(false);
-        if (channel === 'system') {
-          await shareWithSystem();
-          return;
-        }
-        if (channel === 'copy') {
-          try {
-            await copyUrl();
-            setShareState('copied');
-          } catch {
-            setShareState('failed');
-          }
-          return;
-        }
-        openChannel(channel);
-      });
-    });
-
-    document.addEventListener('click', (event) => {
-      if (menu && !shareRow?.contains(event.target as Node)) setMenuState(false);
-    });
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && menu && !menu.hidden) {
-        setMenuState(false);
-        shareButton.focus();
       }
     });
   });

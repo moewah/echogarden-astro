@@ -5,6 +5,7 @@
 // Licensed under MIT
 import Layout from '@layouts/Layout.astro';
 import PageHeader from '@components/PageHeader.astro';
+import Icon from '@components/Icon.astro';
 import PhotoImg from '@components/PhotoImg.astro';
 import Stamp from '@components/Stamp.astro';
 import AlbumRail from '@components/AlbumRail.astro';
@@ -13,6 +14,8 @@ import Notice from '@components/sections/Notice.astro';
 import Footer from '@components/Footer.astro';
 import Lightbox from '@components/Lightbox.astro';
 import ReadingMode from '@components/ReadingMode.astro';
+import WechatQr from '@components/WechatQr.astro';
+import ShareMenuPanel from '@components/ShareMenuPanel.astro';
 import { siteConfig, albumsConfig } from '@config/index';
 import { i18n } from '@i18n';
 import { render } from 'astro:content';
@@ -31,6 +34,7 @@ import {
 } from '@/utils/albums';
 import { ogImage } from '@/utils/og';
 import { archiveCode } from '@/utils/archive';
+import { umamiEvent } from '@/utils/analytics';
 
 export async function getStaticPaths() {
   if (!albumsConfig.enabled) return [];
@@ -171,6 +175,15 @@ const shotDate =
       ? formatDate(shotStart)
       : `${formatDate(shotStart)} - ${formatDate(shotEnd)}`
     : formatDate(date);
+
+// 影辑目录只列真正存在的层，顺序与页面一致；浮窗面板与页上层头共用同一组 id。
+const albumSections = [
+  ...(album.body?.trim() ? [{ id: 'field-notes', label: i18n.photos.preface }] : []),
+  { id: 'selected', label: i18n.photos.selected },
+  { id: 'contact-sheet', label: i18n.photos.contactSheet },
+  ...(otherAlbums.length > 0 ? [{ id: 'other-albums', label: i18n.photos.otherAlbums }] : []),
+];
+const initialSection = albumSections[0]?.label ?? i18n.tools.toc;
 ---
 
 <Layout
@@ -198,7 +211,7 @@ const shotDate =
         album.body?.trim() && (
           <div class="notes-grid reveal">
             <div class="notes-main">
-              <div class="album-sec-head">
+              <div class="album-sec-head" id="field-notes">
                 <h2 class="album-sec-title">
                   <strong>FIELD NOTES</strong>
                   <span>— {i18n.photos.preface}</span>
@@ -220,7 +233,7 @@ const shotDate =
 
       {/* 精选层：整幅 + 边注。caption 完整出现在这里——印样条的小样不承担叙事，
           叙事全部集中在精选层，这是「接触印样」语言解决 caption 稀疏不均的关键。 */}
-      <div class="album-sec-head reveal">
+      <div class="album-sec-head reveal" id="selected">
         <h2 class="album-sec-title">
           <strong>SELECTED</strong>
           <span>— {i18n.photos.selected}</span>
@@ -276,7 +289,7 @@ const shotDate =
       </div>
 
       {/* 印样条：flat 全卷平铺 / years 按年隔页 */}
-      <div class="album-sec-head reveal">
+      <div class="album-sec-head reveal" id="contact-sheet">
         <h2 class="album-sec-title">
           <strong>CONTACT SHEET</strong>
           <span>— {i18n.photos.contactSheet}</span>
@@ -340,7 +353,7 @@ const shotDate =
           这里只补「从这一卷走到另一卷」的一段。当前册不出现在自己的续接条里。 */}
       {otherAlbums.length > 0 && (
         <>
-          <div class="album-sec-head reveal album-rail-head">
+          <div class="album-sec-head reveal album-rail-head" id="other-albums">
             <h2 class="album-sec-title">
               <strong>CATALOG</strong>
               <span>— {i18n.photos.otherAlbums}</span>
@@ -361,6 +374,126 @@ const shotDate =
 
   <Lightbox figureDigits={3} />
 
+  <!-- 阅读浮窗：目录 + 分享 / 二维码 -->
+  <div class="reader-dock" role="region" aria-label={i18n.tools.readerTools} data-reader-dock>
+    <div class="reader-dock-main">
+      <button
+        id="album-dock-toc"
+        type="button"
+        class="reader-dock-open"
+        popovertarget="album-toc-panel"
+        aria-haspopup="dialog"
+        aria-controls="album-toc-panel"
+        aria-expanded="false"
+      >
+        <span class="reader-dock-default">
+          <Icon name="menu-3" />
+          <span class="reader-dock-copy reader-dock-mobile-label">{i18n.tools.toc}</span>
+          <span class="reader-dock-copy reader-dock-desktop-label" data-current-label data-toc-template={i18n.tools.tocCurrent}>{i18n.tools.tocCurrent.replace('{section}', initialSection)}</span>
+        </span>
+      </button>
+      <button
+        id="album-dock-share"
+        type="button"
+        class="reader-dock-action"
+        aria-label={i18n.share.action}
+        aria-haspopup="menu"
+        aria-controls="album-share-panel"
+        aria-expanded="false"
+        popovertarget="album-share-panel"
+        data-share-url={imageUrl}
+        data-share-title={title}
+        data-share-text={description ?? siteConfig.site.description}
+        data-button-label={i18n.share.action}
+        data-copied-label={i18n.share.copied}
+        data-failed-label={i18n.share.failed}
+        {...umamiEvent('album-share', { id: album.id, surface: 'detail-float' })}
+      >
+        <Icon name="share" class="reader-dock-action-idle" />
+        <Icon name="check" class="reader-dock-action-done" />
+      </button>
+      {
+        siteConfig.wechat.enabled && (
+          <button
+            type="button"
+            class="reader-dock-action"
+            aria-label={i18n.tools.qr}
+            aria-haspopup="dialog"
+            aria-controls="album-qr-panel"
+            aria-expanded="false"
+            popovertarget="album-qr-panel"
+          >
+            <Icon name="qrcode" />
+          </button>
+        )
+      }
+    </div>
+  </div>
+
+  <ShareMenuPanel id="album-share-panel" triggerId="album-dock-share" mode="popover" />
+  <WechatQr id="album-qr-panel" />
+
+  <div id="album-toc-panel" class="album-dock-toc reader-popover reader-popover--wide" popover="auto" role="dialog" aria-label={i18n.tools.toc}>
+    <div class="reader-popover-head reader-popover-head--line">
+      <span>{i18n.tools.toc}</span>
+      <span class="reader-popover-head-right">
+        <button type="button" class="reader-popover-close" aria-label={i18n.tools.close} popovertarget="album-toc-panel" popovertargetaction="hide">
+          <Icon name="close" />
+        </button>
+      </span>
+    </div>
+    <ol class="reader-toc-list">
+      {
+        albumSections.map((section) => (
+          <li>
+            <a href={`#${section.id}`} data-section-label={section.label}>{section.label}</a>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+
+  <script>
+    const albumDock = document.querySelector<HTMLElement>('[data-reader-dock]');
+    const albumDockToc = document.getElementById('album-toc-panel') as HTMLElement | null;
+    const albumCurrentLabel = albumDock?.querySelector<HTMLElement>('[data-current-label]');
+    const albumTocTemplate = albumCurrentLabel?.dataset.tocTemplate ?? '{section}';
+    const albumSections = albumDockToc
+      ? [...albumDockToc.querySelectorAll<HTMLAnchorElement>('a[data-section-label]')].map((link) => ({
+          link,
+          target: document.getElementById(link.getAttribute('href')?.slice(1) ?? ''),
+          label: link.dataset.sectionLabel ?? '',
+        })).filter((item): item is { link: HTMLAnchorElement; target: HTMLElement; label: string } => !!item.target)
+      : [];
+
+    const setCurrent = (label: string) => {
+      if (albumCurrentLabel) albumCurrentLabel.textContent = albumTocTemplate.replace('{section}', label);
+    };
+
+    albumDockToc?.addEventListener('click', (event) => {
+      const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a[data-section-label]');
+      if (!link) return;
+      setCurrent(link.dataset.sectionLabel ?? '');
+      if (albumDockToc.matches(':popover-open')) albumDockToc.hidePopover();
+    });
+
+    if (albumSections.length > 0) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries
+            .filter((entry) => entry.isIntersecting)
+            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          if (visible[0]) {
+            const found = albumSections.find((s) => s.target === visible[0].target);
+            if (found) setCurrent(found.label);
+          }
+        },
+        { rootMargin: '-18% 0px -68% 0px', threshold: 0 },
+      );
+      albumSections.forEach(({ target }) => observer.observe(target));
+    }
+  </script>
+
   <script>
     // 锚点直达校正（原项目 bug 修复，2026-12-13 从手记版式提交中摘出、与版式无关）：
     // 原生 fragment 滚动在本页（sticky + grid + web font）的落点带噪声——实测 #fig-N
@@ -371,9 +504,8 @@ const shotDate =
       function fixAnchor() {
         const fix = () => {
           const el = document.getElementById(location.hash.slice(1));
-          if (el) {
-            window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 100, behavior: 'instant' });
-          }
+          // 落点偏移走 CSS：目标元素的 scroll-margin-top: var(--anchor-gap)
+          if (el) el.scrollIntoView({ block: 'start', behavior: 'instant' });
         };
         setTimeout(fix, 100);
         setTimeout(fix, 900);
@@ -406,6 +538,7 @@ const shotDate =
     font-family: var(--font-mono);
     font-size: 12px;
     letter-spacing: 0.14em;
+    scroll-margin-top: var(--anchor-gap);
   }
   /* 层名内部仍是「器件词 + 破折号限定语」，两段之间沿用 14px 间距。
      font: inherit 消掉 UA 对 h2 的字号与字重（1.5em / bold），改由层头统一。 */
@@ -571,7 +704,7 @@ const shotDate =
     gap: clamp(24px, 3vw, 40px);
     align-items: center;
     margin: 0;
-    scroll-margin-top: 100px;
+    scroll-margin-top: var(--anchor-gap);
   }
   @media (max-width: 860px) {
     .selected-item {

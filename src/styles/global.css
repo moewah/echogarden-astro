@@ -51,12 +51,26 @@
   --line: rgba(29, 31, 33, 0.8);
   --hair: rgba(29, 31, 33, 0.14);
 
+  /* 版心与裁线几何（唯一事实）：wrap 宽度 / 两侧槽 / 内边距 / 锚点呼吸位。
+     PageFrame 竖轨、顶栏与页脚十字、移动端菜单内边距、详情页锚点全部由此派生。 */
+  --wrap-w: 1160px;
+  --wrap-pad: clamp(20px, 5vw, 60px);
+  --frame-gutter: 12px;
+  --anchor-gap: 32px;
+
+  /* 顶栏高度（py-4×2 + 34 控件 + 1px 下边线）：404 一屏高度扣它。 */
+  --topbar-h: 67px;
+
+  /* 裁线十字（9×9），颜色由 mask 上的 --faint 决定。 */
+  --crop-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M0 4.5h9M4.5 0v9' stroke='%23000' stroke-width='1'/%3E%3C/svg%3E");
+
   /* ── 排版尺度（唯一事实）：Markdown 正文与动态卡片共用一条比例表 ──
-     --type-scale 是比例表标定时的尺度（改版前的正文 16px），标题由它乘比值派生、
-     不继承正文——所以改正文不会挪动标题，同一套标题规则也服务所有上下文。
-     --type-body 是正文实际字号。紧凑档（动态卡片）只换这两个锚点，比例表不动。 */
+     --type-scale 是标题比例表的基准，标题由它乘比值派生、不继承正文——
+     所以改正文不会挪动标题，同一套标题规则也服务所有上下文。
+     --type-body 是正文实际字号（2026-12-30 由 15px 回到 16px，周刊 / 影辑手记同档）。
+     紧凑档（动态卡片）只换这两个锚点，比例表不动。 */
   --type-scale: 16px;
-  --type-body: 15px;
+  --type-body: 16px;
 }
 
 [data-theme='dark'] {
@@ -70,30 +84,304 @@
   --hair: rgba(231, 232, 229, 0.14);
 }
 
-/* ---- 右下角悬浮链坐标（唯一事实）：控件尺寸 / 间距 / 链底基线，以及二维码这一“可选附加层”的整体偏移。
-   语义以「无二维码」为基线（--float-qr-offset: 0），有二维码时整条链统一上抬一步 + 链底余量；
-   由 Layout 按 siteConfig.wechat.enabled 在 body 上切 has-wechat-qr，关闭时归零自动下移，不留空洞。 ---- */
+/* 悬浮控件坐标：回顶与阅读浮窗共用；二维码只出现在周刊 / 影辑内页浮窗。 */
 :root {
-  --float-size: 44px;
-  --float-gap: 8px;
+  --float-size: 40px;
+  --float-hit: 44px;
+  --float-icon: 14px;
   --float-base: 28px;
-  --float-step: calc(var(--float-size) + var(--float-gap));
-  --float-qr-offset: 0px;
+  --float-right: 18px;
+  --float-dock-gap: 10px;
+  --reader-dock-h: 40px;
+  /* PC 上限 440；窄屏两侧各留 70px（回顶 36 + 间距 10 + 24 呼吸），再受下方几何约束收窄 */
+  --reader-dock-w: min(440px, calc(100vw - 140px));
+  --reader-dock-actual-w: min(var(--reader-dock-w), calc(100vw - 2 * (var(--float-right) + var(--float-size) + var(--float-dock-gap))));
+  --reader-popover-bottom: calc(var(--float-base) + var(--reader-dock-h) + 8px);
+  /* 高于页框 55，低于噪点 60；与周刊 PC 索引卡同层 */
+  --z-float: 56;
 }
-body.has-wechat-qr {
-  --float-qr-offset: calc(var(--float-step) + var(--float-gap));
+@media (min-width: 768px) {
+  :root {
+    /* 悬浮链接进右竖轨内侧 12px，不骑线、不落框外 */
+    --float-right: max(calc(var(--frame-gutter) + 12px), calc(50% - var(--wrap-w) / 2 + 12px));
+    --float-icon: 17px;
+  }
 }
+
+/* 热区 44px：用固定尺寸 ::after 居中，避免边框 / padding 影响命中面积。 */
+.back-to-top::after,
+.reader-dock-action::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--float-hit);
+  height: var(--float-hit);
+  transform: translate(-50%, -50%);
+}
+
+/* 阅读浮窗：两端水平居中；显隐由 html[data-scroll-dir] 与 popover 打开态驱动。 */
+.reader-dock {
+  position: fixed;
+  left: 50%;
+  bottom: var(--float-base);
+  z-index: var(--z-float);
+  display: flex;
+  width: var(--reader-dock-actual-w);
+  height: var(--reader-dock-h);
+  align-items: stretch;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+/* 外缘羽化：仅模糊背后的伪元素，正文、图标与边框保持清晰。 */
+.reader-dock::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  z-index: -1;
+  background: var(--panel);
+  opacity: 0;
+  visibility: hidden;
+  filter: blur(16px);
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: opacity 0.22s ease, transform 0.22s ease, visibility 0s linear 0.22s;
+}
+.reader-dock-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--soft);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.22s ease, transform 0.22s ease, visibility 0s linear 0.22s;
+}
+.reader-dock-open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+}
+.reader-dock-open:hover { color: var(--accent); }
+.reader-dock-open:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+.reader-dock-default { display: flex; min-width: 0; align-items: center; gap: 8px; }
+.reader-dock-open svg { flex: none; width: 15px; height: 15px; }
+.reader-dock-copy {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reader-dock-mobile-label { display: inline; }
+.reader-dock-desktop-label { display: none; }
+@media (min-width: 768px) {
+  .reader-dock-mobile-label { display: none; }
+  .reader-dock-desktop-label { display: inline; }
+}
+.reader-dock-status {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.reader-dock-status svg { flex: none; width: 14px; height: 14px; }
+.reader-dock-status [data-status-text] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reader-dock[data-state='copied'] .reader-dock-open,
+.reader-dock[data-state='failed'] .reader-dock-open { display: none; }
+.reader-dock[data-state='copied'] .reader-dock-status,
+.reader-dock[data-state='failed'] .reader-dock-status { display: inline-flex; }
+.reader-dock-action {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: 40px;
+  place-items: center;
+  border: 0;
+  border-left: 1px solid var(--hair);
+  background: transparent;
+  color: var(--soft);
+  padding: 0;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.2s, color 0.2s;
+}
+.reader-dock-action svg { width: 16px; height: 16px; }
+.reader-dock-action:hover,
+.reader-dock-action:focus-visible {
+  color: var(--accent);
+}
+.reader-dock-action[data-state='copied'],
+.reader-dock-action[data-state='failed'] {
+  background: var(--accent);
+  color: var(--bg);
+}
+.reader-dock-action:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+.reader-dock-action-done { display: none; }
+.reader-dock-action[data-state='copied'] .reader-dock-action-idle { display: none; }
+.reader-dock-action[data-state='copied'] .reader-dock-action-done { display: block; }
+
+html[data-scroll-dir='up'] .reader-dock-main,
+html[data-scroll-dir='up'] .reader-dock::before,
+html:has(.reader-popover:popover-open) .reader-dock-main,
+html:has(.reader-popover:popover-open) .reader-dock::before {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity 0.22s ease, transform 0.22s ease, visibility 0s;
+}
+html[data-scroll-dir='up'] .reader-dock::before,
+html:has(.reader-popover:popover-open) .reader-dock::before {
+  opacity: 0.6;
+  pointer-events: none;
+}
+/* 浮窗上方的原生 popover：与浮窗同轴定位 */
+.reader-popover[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  bottom: var(--reader-popover-bottom);
+  z-index: var(--z-float);
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  overflow-y: auto;
+  max-height: min(52dvh, 420px);
+}
+.reader-popover[popover].reader-popover--wide {
+  left: 50%;
+  right: auto;
+  width: var(--reader-dock-actual-w);
+  transform: translateX(-50%);
+  bottom: var(--reader-popover-bottom);
+}
+.reader-popover[popover].reader-popover--share {
+  left: auto;
+  right: calc(50% - var(--reader-dock-actual-w) / 2);
+  bottom: var(--reader-popover-bottom);
+  width: min(276px, calc(100vw - 2 * var(--float-right) - var(--float-size) - 8px));
+}
+@media (max-width: 360px) {
+  .reader-dock-action { width: 36px; }
+  .reader-dock-open { justify-content: center; padding: 0; }
+  .reader-dock-open .reader-dock-copy { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-dock::before,
+  .reader-dock-main,
+  .reader-dock-action { transition: none; }
+}
+
+/* 浮层头部 / 目录列表 / 关闭按钮：周刊目录、影辑目录、分享、二维码共用 */
+.reader-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--hair);
+  padding: 10px 12px 8px;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+}
+.reader-popover-head--line { border-bottom-color: var(--line); }
+.reader-popover-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.reader-toc-list {
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+}
+.reader-toc-list li { border-bottom: 1px solid var(--hair); }
+.reader-toc-list li:last-child { border-bottom: 0; }
+.reader-toc-list a {
+  display: block;
+  padding: 9px 0;
+  color: var(--soft);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  line-height: 1.6;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+.reader-toc-list a:hover,
+.reader-toc-list a:focus-visible { color: var(--accent); }
+
+.reader-popover-close {
+  display: grid;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  padding: 0;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.reader-popover-close:hover,
+.reader-popover-close:focus-visible { color: var(--accent); }
+.reader-popover-close:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+.reader-popover-close svg { width: 13px; height: 13px; }
 
 /* 全局内容容器：唯一允许的页面宽度 / 边距模式，新页面与板块禁止另写 */
 @utility wrap {
-  max-width: 1160px;
+  max-width: var(--wrap-w);
   margin-inline: auto;
-  padding-inline: clamp(20px, 5vw, 60px);
+  padding-inline: var(--wrap-pad);
+
+  /* md 起版心两侧留 --frame-gutter 槽，避免竖轨与十字贴视口边被裁切。 */
+  @media (min-width: 768px) {
+    max-width: min(var(--wrap-w), calc(100% - var(--frame-gutter) * 2));
+  }
+}
+
+/* 裁线十字：只用于顶栏底边两端与页脚收口线两端，压在竖轨交点上。 */
+.crop-mark {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background-color: var(--faint);
+  -webkit-mask: var(--crop-cross) center / 9px 9px no-repeat;
+  mask: var(--crop-cross) center / 9px 9px no-repeat;
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .crop-mark {
+    display: none;
+  }
 }
 
 /* 卡纸衬框（mat）：卡片自身的 --line 实线之外，再隔 5px 一道 --hair 发丝线。
    outline 不占布局、随元素一起位移与滚动，所以不需要额外包一层容器。
-   那 5px 是纸面的衬边，不是第二个页框——页框只有 PageFrame（12px inset + 套准十字），二者不混用。
+   那 5px 是纸面的衬边，不是第二个页框——页框只有 PageFrame（版心竖轨 + 刻度十字），二者不混用。
    用在四处：留言归档单、影辑索引卡、影辑图版卡、首页高光定格卡。
    可聚焦的整卡链接（影辑索引）聚焦时衬线转 accent：否则这条 utility 的 outline
    会盖掉 base 层的 :focus-visible 焦点环，键盘用户就只剩一根 hair 线。 */
@@ -126,7 +414,7 @@ body::after {
   /* 锚点落点刻意不加 scroll-margin：板块自身的 pt-[clamp(70px,11vh,130px)] 就是避让——
      锚点贴视口顶时，pt 留白正好在顶栏下沿以下铺开，上一模块的结尾完全滚出视口，
      落点读作「新模块从一张空纸开始」；加偏移反而会把上一模块尾巴拖进视口（实测截图验证）。
-     周刊阅读页的 h2-h3 目录跳转无 pt 可用，自持 100px，不受此影响 */
+     详情页锚点（周刊 h2-h3、影辑图版等）无 pt 可用，自持 --anchor-gap，不受此影响 */
 
   body {
     background-color: var(--bg);
@@ -186,8 +474,8 @@ html.js .reveal.in {
 
 @media (prefers-reduced-motion: reduce) {
   html {
-    /* 平滑滚动对前庭敏感用户同样致晕：锚点跳转退回瞬时定位，与 omarchy.org 同款兜底；
-       scroll-behavior 的声明在 base 层 */
+    /* 平滑滚动对前庭敏感用户同样致晕：锚点跳转退回瞬时定位，
+       与 omarchy.org 同款兜底；scroll-behavior 的声明在 base 层 */
     scroll-behavior: auto;
   }
   html.js .reveal {
@@ -256,6 +544,14 @@ img.is-broken {
   color: var(--soft);
   line-height: 1.9;
 }
+/* 只给阅读正文（周刊详情 / 影辑手记），不上共享 .markdown-body——
+   动态卡片 13.5px 紧凑档的折叠估算按 40 字/行标定，宽度扰动会脱钩。
+   不加 text-wrap: pretty：中文无词边界，它为避免末行孤字会拽一个汉字下行，
+   上一行留下整字宽的行尾空位（390px 实测 6/59 段），得不偿失（2026-12-30 撤）。 */
+:is(.weekly-reading-body, .album-body) {
+  /* 中文与西文 / 数字之间自动留白（新浏览器生效，旧浏览器忽略） */
+  text-autospace: normal;
+}
 :is(.markdown-body, .album-body) > * + * {
   margin-top: 1.1em;
 }
@@ -275,7 +571,7 @@ img.is-broken {
    h1 = 1.6 × scale = 25.6px，h6 = 1.0 × scale = 16px，中间四级逐级 × (1.0/1.6)^(1/5) = 0.9103：
    1.6 / 1.4565 / 1.3258 / 1.207 / 1.0988 / 1 → 25.6 / 23.3 / 21.21 / 19.31 / 17.58 / 16px。
    比值写成数值而非 pow()：CSS 幂函数支持面窄，不支持时会静默退回继承。
-   两级标题同为 0.9103 的等比，所以 h6（= scale = 16px）天然高于正文 15px，符合「标题不得小于正文」。 */
+   两级标题同为 0.9103 的等比；h6（= scale = 16px）与正文 16px 同号，靠 600 字重与上下间距分层。 */
 :is(.markdown-body, .album-body) h1 {
   font-size: calc(var(--type-scale) * 1.6);
   margin-top: 1.8em;
@@ -403,8 +699,8 @@ img.is-broken {
 }
 
 /* 细版滚动条：滚动条是档案器件不是装饰——细、静音（faint 色缩进 2px）、悬停才升 accent。
-   覆盖三处真实滚动面：代码块（横向溢出）/ 周刊正文的移动端折叠襟列表与 PC 索引卡列表（纵向）；
-   默认粗灰条在纸面语境里过重。两处目录列表的类名写在 pages/weekly/[slug].astro 的 scoped style 里
+   覆盖三处真实滚动面：代码块（横向溢出）/ 阅读浮窗目录与二维码面板 / PC 目录索引卡列表（纵向）；
+   默认粗灰条在纸面语境里过重。PC 目录卡片列表的类名写在 pages/weekly/[slug].astro 的 scoped style 里
    （Astro 只加 data-astro-cid 属性、不哈希类名，所以可以在这里并排声明），改名时两处要同步。
    方角不圆角：圆角红线只豁免档案语义的圆，滚动条不在列。
    只用 ::-webkit- 实现：标准属性 scrollbar-color / scrollbar-width 一旦声明，
@@ -412,27 +708,27 @@ img.is-broken {
    "scrollbar-color now disables custom scrollbars"），悬停升 accent 就永远不生效。
    代价：Firefox 回落系统默认滚动条（无法与标准属性共存，二选一） */
 pre.astro-code::-webkit-scrollbar,
-.weekly-contents-list::-webkit-scrollbar,
+.reader-popover--wide::-webkit-scrollbar,
 .weekly-toc-cardlist::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 pre.astro-code::-webkit-scrollbar-thumb,
-.weekly-contents-list::-webkit-scrollbar-thumb,
+.reader-popover--wide::-webkit-scrollbar-thumb,
 .weekly-toc-cardlist::-webkit-scrollbar-thumb {
   background: var(--faint);
   border: 2px solid transparent;
   background-clip: content-box;
 }
 pre.astro-code::-webkit-scrollbar-thumb:hover,
-.weekly-contents-list::-webkit-scrollbar-thumb:hover,
+.reader-popover--wide::-webkit-scrollbar-thumb:hover,
 .weekly-toc-cardlist::-webkit-scrollbar-thumb:hover {
   background: var(--accent);
   border: 2px solid transparent;
   background-clip: content-box;
 }
 pre.astro-code::-webkit-scrollbar-track,
-.weekly-contents-list::-webkit-scrollbar-track,
+.reader-popover--wide::-webkit-scrollbar-track,
 .weekly-toc-cardlist::-webkit-scrollbar-track {
   background: transparent;
 }

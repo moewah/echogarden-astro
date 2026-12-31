@@ -1,0 +1,273 @@
+---
+// 秩序与回响 | EchoGarden | NEW
+// Repository: https://github.com/moewah/echogarden-astro.git
+// Copyright (c) EchoGarden (https://github.com/moewah/echogarden-astro)
+// Licensed under MIT
+import Icon from '@components/Icon.astro';
+import { i18n } from '@i18n';
+
+interface Props {
+  /** 菜单 id；与触发按钮的 popovertarget / aria-controls 对应 */
+  id: string;
+  /** 触发按钮 id（脚本据此读取分享数据） */
+  triggerId: string;
+  /** inline：文末隐藏菜单；popover：浮窗原生 popover */
+  mode: 'inline' | 'popover';
+}
+
+const { id, triggerId, mode } = Astro.props;
+---
+
+<div
+  id={id}
+  class:list={['share-menu', { 'reader-popover reader-popover--share': mode === 'popover' }]}
+  role="menu"
+  aria-label={i18n.share.menuAria}
+  data-share-menu-panel={mode}
+  data-trigger-id={triggerId}
+  {...(mode === 'inline' ? { hidden: true } : { popover: 'auto' })}
+>
+  <div class="reader-popover-head">
+    <span>{i18n.share.menuLabel}</span>
+    <span class="reader-popover-head-right">
+      {mode === 'inline' && <span>{i18n.share.menuCount}</span>}
+      {
+        mode === 'popover' ? (
+          <button
+            type="button"
+            class="reader-popover-close"
+            aria-label={i18n.tools.close}
+            popovertarget={id}
+            popovertargetaction="hide"
+          >
+            <Icon name="close" />
+          </button>
+        ) : (
+          <button type="button" class="reader-popover-close" data-share-menu-close aria-label={i18n.tools.close}>
+            <Icon name="close" />
+          </button>
+        )
+      }
+    </span>
+  </div>
+  <div class="share-menu-grid">
+    <button type="button" class="share-channel is-primary" data-share-channel="system" role="menuitem"><span class="share-channel-code" aria-hidden="true"><Icon name="share" /></span><span>{i18n.share.system}</span></button>
+    <button type="button" class="share-channel" data-share-channel="x" role="menuitem"><span class="share-channel-code" aria-hidden="true"><Icon name="x" /></span><span>{i18n.share.x}</span></button>
+    <button type="button" class="share-channel" data-share-channel="telegram" role="menuitem"><span class="share-channel-code" aria-hidden="true"><Icon name="telegram" /></span><span>{i18n.share.telegram}</span></button>
+    <button type="button" class="share-channel" data-share-channel="linkedin" role="menuitem"><span class="share-channel-code" aria-hidden="true"><Icon name="linkedin" /></span><span>{i18n.share.linkedin}</span></button>
+    <button type="button" class="share-channel" data-share-channel="bluesky" role="menuitem"><span class="share-channel-code" aria-hidden="true"><Icon name="bluesky" /></span><span>{i18n.share.bluesky}</span></button>
+    <button type="button" class="share-channel" data-share-channel="mastodon" role="menuitem"><span class="share-channel-code" aria-hidden="true"><Icon name="mastodon" /></span><span>{i18n.share.mastodon}</span></button>
+    <button type="button" class="share-channel" data-share-channel="email" role="menuitem"><span class="share-channel-code" aria-hidden="true"><Icon name="mail" /></span><span>{i18n.share.email}</span></button>
+    <button type="button" class="share-channel" data-share-channel="copy" role="menuitem"><span class="share-channel-code" aria-hidden="true"><Icon name="copy" /></span><span>{i18n.share.copyLink}</span></button>
+  </div>
+</div>
+
+<script>
+  const copyText = async (text: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+    } catch {
+      // 非安全上下文或剪贴板权限失败时回落 textarea。
+    }
+    const buffer = document.createElement('textarea');
+    buffer.className = 'share-copy-buffer';
+    buffer.value = text;
+    buffer.setAttribute('readonly', '');
+    document.body.append(buffer);
+    buffer.select();
+    const copied = (document as any).execCommand('copy');
+    buffer.remove();
+    if (!copied) throw new Error('Clipboard unavailable');
+  };
+
+  const openChannel = (channel: string, url: string, title: string, text: string) => {
+    const encodedUrl = encodeURIComponent(url);
+    const encodedTitle = encodeURIComponent(title);
+    const encodedText = encodeURIComponent(text ? `${title} — ${text}` : title);
+    const encodedArticle = encodeURIComponent(`${title}\n${url}`);
+    const channelUrls: Record<string, string> = {
+      x: `https://x.com/intent/tweet?url=${encodedUrl}&text=${encodedText}`,
+      telegram: `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`,
+      linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
+      bluesky: `https://bsky.app/intent/compose?text=${encodedArticle}`,
+      mastodon: `https://share.joinmastodon.org/?text=${encodedArticle}`,
+      email: `mailto:?subject=${encodedTitle}&body=${encodeURIComponent(`${text}\n\n${url}`)}`,
+    };
+    const shareUrl = channelUrls[channel];
+    if (shareUrl) window.open(shareUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  // inline 由脚本展开；popover 交给浏览器控制。
+  const inlineTriggers = document.querySelectorAll<HTMLButtonElement>('[data-share-menu-toggle]');
+  inlineTriggers.forEach((trigger) => {
+    const row = trigger.closest<HTMLElement>('[data-share-menu-row]');
+    const menu = row?.querySelector<HTMLElement>('[data-share-menu-panel="inline"]');
+    if (!menu) return;
+    const setState = (isOpen: boolean) => {
+      menu.hidden = !isOpen;
+      trigger.setAttribute('aria-expanded', String(isOpen));
+    };
+    trigger.addEventListener('click', () => setState(menu.hidden !== false));
+    menu.querySelector<HTMLButtonElement>('[data-share-menu-close]')?.addEventListener('click', () => {
+      setState(false);
+      trigger.focus();
+    });
+    document.addEventListener('click', (event) => {
+      if (!row?.contains(event.target as Node)) setState(false);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !menu.hidden) {
+        setState(false);
+        trigger.focus();
+      }
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-share-menu-panel]').forEach((menu) => {
+    const row = menu.closest<HTMLElement>('[data-share-menu-row]');
+    const trigger = document.getElementById(menu.dataset.triggerId || '') as HTMLButtonElement | null;
+    const url = trigger?.dataset.shareUrl || '';
+    const title = trigger?.dataset.shareTitle || '';
+    const text = trigger?.dataset.shareText || '';
+    const buttonLabel = trigger?.dataset.buttonLabel || '';
+    const copiedLabel = trigger?.dataset.copiedLabel || '';
+    const failedLabel = trigger?.dataset.failedLabel || '';
+    const label = trigger?.querySelector<HTMLElement>('.weekly-share-label');
+    const copyLabel = row?.querySelector<HTMLElement>('.weekly-share-copy');
+    const defaultCopyLabel = copyLabel?.textContent || '';
+    let resetTimer = 0;
+
+    const setState = (state: 'copied' | 'failed' | '') => {
+      if (!trigger) return;
+      window.clearTimeout(resetTimer);
+      trigger.dataset.state = state;
+      const nextLabel = state === 'copied' ? copiedLabel : state === 'failed' ? failedLabel : buttonLabel;
+      if (label) label.textContent = nextLabel;
+      if (copyLabel) copyLabel.textContent = nextLabel === buttonLabel ? defaultCopyLabel : nextLabel;
+      trigger.setAttribute('aria-label', nextLabel || buttonLabel);
+      if (state) resetTimer = window.setTimeout(() => setState(''), 2200);
+    };
+
+    const closeMenu = () => {
+      if (menu.dataset.shareMenuPanel === 'popover' && menu.matches(':popover-open')) menu.hidePopover();
+      else if (menu.dataset.shareMenuPanel === 'inline') {
+        menu.hidden = true;
+        trigger?.setAttribute('aria-expanded', 'false');
+      }
+    };
+
+    const shareWithSystem = async () => {
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title, text, url });
+          return;
+        } catch (error) {
+          if (error instanceof Error && error.name === 'AbortError') return;
+          setState('failed');
+          return;
+        }
+      }
+      try {
+        await copyText(url);
+        setState('copied');
+      } catch {
+        setState('failed');
+      }
+    };
+
+    menu.querySelectorAll<HTMLButtonElement>('[data-share-channel]').forEach((channelButton) => {
+      channelButton.addEventListener('click', async () => {
+        const channel = channelButton.dataset.shareChannel || '';
+        closeMenu();
+        if (channel === 'system') {
+          await shareWithSystem();
+          return;
+        }
+        if (channel === 'copy') {
+          try {
+            await copyText(url);
+            setState('copied');
+          } catch {
+            setState('failed');
+          }
+          return;
+        }
+        openChannel(channel, url, title, text);
+      });
+    });
+  });
+</script>
+
+<style>
+  .share-menu {
+    position: absolute;
+    right: 13px;
+    bottom: calc(100% + 7px);
+    z-index: 10;
+    width: min(276px, calc(100vw - 40px));
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+  }
+  /* popover 定位见 global.css 的 .reader-popover */
+  .share-menu[popover] {
+    position: fixed;
+    z-index: var(--z-float);
+  }
+  .share-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .share-channel {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    border: 0;
+    border-bottom: 1px solid var(--hair);
+    background: transparent;
+    color: var(--soft);
+    cursor: pointer;
+    gap: 5px;
+    padding: 10px 11px;
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+  }
+  .share-channel:nth-child(odd) {
+    border-right: 1px solid var(--hair);
+  }
+  .share-channel:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+  .share-channel:hover,
+  .share-channel:focus-visible,
+  .share-channel.is-primary {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    color: var(--accent);
+  }
+  .share-channel:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .share-channel-code {
+    flex: none;
+    min-width: 27px;
+    color: var(--accent);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+  }
+  .share-channel-code :global(svg) {
+    width: 13px;
+    height: 13px;
+  }
+  .share-copy-buffer {
+    position: fixed;
+    top: -1000px;
+    left: -1000px;
+    opacity: 0;
+  }
+</style>

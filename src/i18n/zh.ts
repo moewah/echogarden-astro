@@ -7,12 +7,37 @@ export const zh = {
     system: '跟随系统',
   },
   backToTop: '返回顶部',
+  // 阅读浮窗（周刊 / 影辑共用）：目录与各动作的可访问名
+  tools: {
+    toc: '目录',
+    tocCurrent: '目录 · {section}',
+    readerTools: '阅读工具',
+    qr: '公众号二维码',
+    qrTitle: '公众号',
+    close: '关闭',
+  },
+  // 分享入口（周刊文末、周刊 / 影辑浮窗共用）
+  share: {
+    action: '分享',
+    kicker: 'CARRY THE RECORD',
+    article: '分享这篇文章',
+    copied: '已复制',
+    failed: '分享失败',
+    menuLabel: 'SHARE CHANNELS',
+    menuCount: '08',
+    menuAria: '分享渠道',
+    system: '系统分享',
+    x: 'X (Twitter)',
+    telegram: 'Telegram',
+    linkedin: 'LinkedIn',
+    bluesky: 'Bluesky',
+    mastodon: 'Mastodon',
+    email: '邮件',
+    copyLink: '复制链接',
+  },
   // 代码块标签栏的复制动作（周刊 / 影辑 / 动态的代码块共用，不属单一板块）
   codeCopy: 'COPY',
   codeCopied: 'COPIED',
-  wechatQr: {
-    button: '打开微信公众号二维码',
-  },
   menu: '菜单',
   nav: {
     home: '主页',
@@ -171,15 +196,13 @@ export const zh = {
     next: '下一期',
     home: '周刊首页',
     history: '历史期刊',
-    // 正文目录导航：PC 是 read-in gutter 的刻度轴 + 悬停滑出的索引卡，移动端是封面之后的折叠襟。
-    // CONTENTS 是那一块的器件词（单列在目录卡头 / 襟头），属于设计元素但与栏标题同排，故仍走 i18n。
+    // 正文目录导航：PC gutter 刻度轴 + 悬停卡，浮窗共用 popover 面板；CONTENTS 是目录器件词。
     toc: '文章目录',
     tocEn: 'CONTENTS',
-    // 收起/展开前的 ↓ ↑ 取自等宽字体的 Pi 分片（U+2190–2199），不是图标
-    tocExpand: '↓ 展开',
-    tocCollapse: '↑ 收起',
-    // 折叠襟右端的条目数，{n} 为标题总数（h2+h3），由脚本回填
+    // 浮窗目录底部的条目数，{n} 为标题总数
     tocCount: '{n} 节',
+    series: '系列文章',
+    seriesCount: '{n} 期',
     comments: '评论',
     commentsEn: 'Comments',
     commentsOff: '评论未开启或评论服务未配置。',
@@ -196,22 +219,6 @@ export const zh = {
     aiReadingCopied: '请粘贴给 AI',
     aiReadingCopyFailed: '复制失败',
     aiReadingPrompt: '请访问并阅读 {canonical URL}\n\n请不要只做摘要，请帮助我理解：\n1. 核心观点\n2. 论证逻辑\n3. 关键概念\n4. 必要前置知识。',
-    share: '分享',
-    shareKicker: 'CARRY THE RECORD',
-    shareArticle: '分享这篇文章',
-    shareCopied: '已复制',
-    shareFailed: '分享失败',
-    shareMenuLabel: 'SHARE CHANNELS',
-    shareMenuCount: '08',
-    shareMenuAria: '分享渠道',
-    shareSystem: '系统分享',
-    shareX: 'X (Twitter)',
-    shareTelegram: 'Telegram',
-    shareLinkedIn: 'LinkedIn',
-    shareBluesky: 'Bluesky',
-    shareMastodon: 'Mastodon',
-    shareEmail: '邮件',
-    shareCopyLink: '复制链接',
     issue: '第{n}期',
     // 文末版权块（左缘竖标目 COPYRIGHT 是档案器件词，直接写在模板里；这里只留正文标签。条款文本在 siteConfig.copyright）
     copyrightLabel: '版权声明 / 引用协议',
