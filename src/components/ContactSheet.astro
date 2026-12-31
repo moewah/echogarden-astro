@@ -153,9 +153,9 @@ const { mode, items } = Astro.props;
     /* grid 子项默认按 min-content 撑列，移动端两列会被标题 / 地点撑出容器；
        归零后由标题与地点自己省略，列宽守住 1fr。 */
     min-width: 0;
-    /* 锚点落位：索引页 / 精选帧的 #fig-N 指向本组件时，给固定顶栏让出高度
-       （与 .selected-item 同档），否则帧顶被顶栏压住。 */
-    scroll-margin-top: 100px;
+    /* 锚点落位：索引页 / 精选帧的 #fig-N 指向本组件时给落点留呼吸位
+       （--anchor-gap，与 .selected-item 同档）。 */
+    scroll-margin-top: var(--anchor-gap);
     border: 1px solid var(--hair);
     background: var(--panel);
     color: inherit;

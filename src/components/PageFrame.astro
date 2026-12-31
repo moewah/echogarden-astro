@@ -3,47 +3,39 @@
      Copyright (c) EchoGarden (https://github.com/moewah/echogarden-astro)
      Licensed under MIT -->
 <div class="page-frame" aria-hidden="true">
-  <i></i><i></i><i></i><i></i>
+  <span class="page-frame-rail page-frame-rail--l"></span>
+  <span class="page-frame-rail page-frame-rail--r"></span>
 </div>
 
 <style>
+  /* 版心左右两道竖轨：fixed 贯穿视口、穿过顶栏，与 wrap 盒边对齐。
+     刻度十字挂在顶栏底边与页脚收口线两端（Layout / Footer）。<768px 隐藏。 */
   .page-frame {
     position: fixed;
-    inset: 12px;
-    border: 1px solid var(--hair);
+    inset: 0;
     pointer-events: none;
     z-index: 55;
   }
 
-  .page-frame i {
+  .page-frame-rail {
     position: absolute;
-    width: 15px;
-    height: 15px;
-  }
-
-  .page-frame i::before,
-  .page-frame i::after {
-    content: '';
-    position: absolute;
-    background: var(--faint);
-  }
-
-  .page-frame i::before {
-    left: 7px;
     top: 0;
+    bottom: 0;
     width: 1px;
-    height: 15px;
+    background: var(--hair);
   }
 
-  .page-frame i::after {
-    top: 7px;
-    left: 0;
-    width: 15px;
-    height: 1px;
+  .page-frame-rail--l {
+    left: max(var(--frame-gutter), calc(50% - var(--wrap-w) / 2));
   }
 
-  .page-frame i:nth-child(1) { top: -8px; left: -8px; }
-  .page-frame i:nth-child(2) { top: -8px; right: -8px; }
-  .page-frame i:nth-child(3) { bottom: -8px; left: -8px; }
-  .page-frame i:nth-child(4) { bottom: -8px; right: -8px; }
+  .page-frame-rail--r {
+    right: max(var(--frame-gutter), calc(50% - var(--wrap-w) / 2));
+  }
+
+  @media (max-width: 767px) {
+    .page-frame {
+      display: none;
+    }
+  }
 </style>

@@ -27,13 +27,13 @@ const updatedAt = (() => {
     justify-between 分到「标题区 ↔ 目录 ↔ 列表」中间。内容驱动后任何视口都没有空白，
     代价是超高视口（≥1100px）首屏底部会露出下一板块（作者定，2026-10-16）。
     （注释里不写那个 svh 工具类名：Tailwind 的扫描器连注释里的候选串也认，会凭空生成一条死 CSS。） */}
-<section id="top" class="pt-[70px]">
-  <div class="w-full wrap grid grid-cols-[auto_1fr] max-sm:grid-cols-1">
-    <div class="flex max-sm:hidden items-center justify-center writing-vertical border-l border-r border-[var(--hair)] text-[var(--faint)] font-mono text-[11px] tracking-[0.42em] py-5 min-w-[52px]">
+<section id="top">
+  <div class="hero-wrap w-full wrap grid grid-cols-[auto_1fr] max-md:grid-cols-1">
+    <div class="flex max-md:hidden items-center justify-center writing-vertical border-r border-[var(--hair)] text-[var(--faint)] font-mono text-[11px] tracking-[0.42em] py-5 min-w-[52px]">
       {i18n.hero.tab}
     </div>
 
-    <div class="flex flex-col justify-between pl-[clamp(22px,3.5vw,52px)] max-sm:pl-0 pt-[clamp(20px,4vh,44px)]">
+    <div class="flex flex-col justify-between pl-[clamp(22px,3.5vw,52px)] max-md:pl-0 pt-[clamp(20px,4vh,44px)]">
       <div class="reveal">
         {/* 档案编号一行：原先右侧还有一枚「在 线」戳记，与站点卡片的 ● ONLINE 重复，已移除 */}
         <p class="font-mono text-[11.5px] tracking-[0.14em] text-[var(--soft)]">
@@ -141,5 +141,12 @@ const updatedAt = (() => {
 <style>
   .writing-vertical {
     writing-mode: vertical-rl;
+  }
+
+  /* 竖排档案签贴版心左缘：md 起去掉 wrap 左内边距，由左竖轨顶替左边线；<md 签与竖轨一起隐藏。 */
+  @media (min-width: 768px) {
+    .hero-wrap {
+      padding-left: 0;
+    }
   }
 </style>

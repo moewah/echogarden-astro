@@ -17,8 +17,10 @@ const hasFooterLinks = weeklyConfig.enabled || llmsConfig.enabled;
 ---
 
 <footer class="pb-[46px]">
-  <div class="wrap">
-    <div class="border-t border-[var(--line)] pt-[26px]">
+  <div class="footer-rule relative border-t border-[var(--hair)]">
+    <span class="crop-mark footer-crop footer-crop--l" aria-hidden="true"></span>
+    <span class="crop-mark footer-crop footer-crop--r" aria-hidden="true"></span>
+    <div class="wrap pt-[26px]">
       <div class="footer-grid">
         {
           hasFooterLinks && (
@@ -105,6 +107,16 @@ const hasFooterLinks = weeklyConfig.enabled || llmsConfig.enabled;
     flex: 1;
     height: 1px;
     background: var(--hair);
+  }
+  /* 页脚收口线两端十字：落在全宽线与竖轨交点。 */
+  .footer-crop {
+    top: -5px;
+  }
+  .footer-crop--l {
+    left: max(calc(var(--frame-gutter) - 4.5px), calc(50% - var(--wrap-w) / 2 - 4.5px));
+  }
+  .footer-crop--r {
+    right: max(calc(var(--frame-gutter) - 4.5px), calc(50% - var(--wrap-w) / 2 - 4.5px));
   }
   .footer-grid {
     display: grid;

@@ -23,7 +23,7 @@ const { title, tagline, no, en, kicker, stamp } = Astro.props;
      顶行是定位行——器件词前一枚 8px 方标（左）／档案号（右）；方标在索引页占本视图唯一的 accent，
      详情页将它让给 kicker（期号 / 辑号），自己退为 faint。右侧圆形图标框已退场：
      它是六页高矮不一的根源，且不承载信息。底部分隔线仍由页头自己收束，与内容区不留双线。 -->
-<section class="pt-[70px]">
+<section>
   <div class="wrap pt-[clamp(20px,4vh,44px)]">
     {
       (en || no) && (

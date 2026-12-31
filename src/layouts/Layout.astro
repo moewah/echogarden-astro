@@ -13,7 +13,6 @@ import Icon from '@components/Icon.astro';
 import SiteBackground from '@components/SiteBackground.astro';
 import ThemeToggle from '@components/ThemeToggle.astro';
 import BackToTop from '@components/BackToTop.astro';
-import WechatQr from '@components/WechatQr.astro';
 import ExternalLinks from '@components/ExternalLinks.astro';
 import Analytics from '@components/Analytics.astro';
 import CodeCopy from '@components/CodeCopy.astro';
@@ -179,7 +178,7 @@ const jsonLd = {
 ---
 
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="light" data-scroll-dir="up">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -244,11 +243,11 @@ const jsonLd = {
     </script>
   </head>
 
-  <body class={`relative${siteConfig.wechat.enabled ? ' has-wechat-qr' : ''}`}>
+  <body class="relative">
     <SiteBackground />
     <PageFrame />
 
-    <header class="fixed top-3 left-3 right-3 z-50 bg-[var(--bg)]/86 backdrop-blur-[10px] border-b border-[var(--hair)]">
+    <header class="topbar relative z-50 border-b border-[var(--hair)]">
       <div class="wrap py-4 flex items-center gap-4">
         <a href="/" class="flex-1 h-[34px] inline-flex items-center font-semibold text-[13px] tracking-[0.28em] text-[var(--ink)] whitespace-nowrap">
           {siteConfig.site.name.toUpperCase()}
@@ -324,10 +323,10 @@ const jsonLd = {
           </button>
         </div>
       </div>
-      <nav id="mobile-menu" class="hidden border-t border-[var(--hair)] bg-transparent">
+      <nav id="mobile-menu" class="menu-panel hidden absolute inset-x-0 top-full border-y border-[var(--hair)]">
         <a
           href="/"
-          class="block px-6 py-3.5 font-mono text-[12px] tracking-[0.12em] text-[var(--ink)] border-b border-[var(--hair)] hover:text-[var(--accent)] transition-colors"
+          class="block px-[var(--wrap-pad)] py-3.5 font-mono text-[12px] tracking-[0.12em] text-[var(--ink)] border-b border-[var(--hair)] hover:text-[var(--accent)] transition-colors"
           {...umamiEvent('nav-click', { surface: 'mobile-menu', to: '/' })}
         >
           {i18n.nav.home}
@@ -336,7 +335,7 @@ const jsonLd = {
           weeklyConfig.enabled && (
             <a
               href="/weekly/"
-              class="block px-6 py-3.5 font-mono text-[12px] tracking-[0.12em] text-[var(--ink)] border-b border-[var(--hair)] hover:text-[var(--accent)] transition-colors"
+              class="block px-[var(--wrap-pad)] py-3.5 font-mono text-[12px] tracking-[0.12em] text-[var(--ink)] border-b border-[var(--hair)] hover:text-[var(--accent)] transition-colors"
               {...umamiEvent('nav-click', { surface: 'mobile-menu', to: '/weekly/' })}
             >
               {i18n.sections.weeklyPage.title}
@@ -347,7 +346,7 @@ const jsonLd = {
           albumsConfig.enabled && (
             <a
               href="/photos/"
-              class="block px-6 py-3.5 font-mono text-[12px] tracking-[0.12em] text-[var(--ink)] border-b border-[var(--hair)] hover:text-[var(--accent)] transition-colors"
+              class="block px-[var(--wrap-pad)] py-3.5 font-mono text-[12px] tracking-[0.12em] text-[var(--ink)] border-b border-[var(--hair)] hover:text-[var(--accent)] transition-colors"
               {...umamiEvent('nav-click', { surface: 'mobile-menu', to: '/photos/' })}
             >
               {i18n.sections.albums.title}
@@ -358,7 +357,7 @@ const jsonLd = {
           memosConfig.pageEnabled && (
             <a
               href="/moments/"
-              class="block px-6 py-3.5 font-mono text-[12px] tracking-[0.12em] text-[var(--ink)] border-b border-[var(--hair)] hover:text-[var(--accent)] transition-colors"
+              class="block px-[var(--wrap-pad)] py-3.5 font-mono text-[12px] tracking-[0.12em] text-[var(--ink)] border-b border-[var(--hair)] hover:text-[var(--accent)] transition-colors"
               {...umamiEvent('nav-click', { surface: 'mobile-menu', to: '/moments/' })}
             >
               {i18n.sections.moments.title}
@@ -367,19 +366,20 @@ const jsonLd = {
         }
         <a
           href="/guestbook/"
-          class="block px-6 py-3.5 font-mono text-[12px] tracking-[0.12em] text-[var(--ink)] hover:text-[var(--accent)] transition-colors"
+          class="block px-[var(--wrap-pad)] py-3.5 font-mono text-[12px] tracking-[0.12em] text-[var(--ink)] hover:text-[var(--accent)] transition-colors"
           {...umamiEvent('nav-click', { surface: 'mobile-menu', to: '/guestbook/' })}
         >
           {i18n.sections.guestbook.title}
         </a>
       </nav>
+      <span class="crop-mark topbar-crop topbar-crop--l" aria-hidden="true"></span>
+      <span class="crop-mark topbar-crop topbar-crop--r" aria-hidden="true"></span>
     </header>
 
     <main>
       <slot />
     </main>
 
-    <WechatQr />
     <BackToTop />
     <ExternalLinks />
     <Analytics />
@@ -389,11 +389,52 @@ const jsonLd = {
       const mt = document.getElementById('menu-toggle');
       const mm = document.getElementById('mobile-menu');
       if (mt && mm) {
+        var header = mt.closest('header');
         mt.addEventListener('click', function () {
           var isHidden = mm.classList.toggle('hidden');
           mt.setAttribute('aria-expanded', String(!isHidden));
+          if (header) header.classList.toggle('menu-open', !isHidden);
+        });
+        // 展开时拉宽到桌面档（≥768px）：汉堡与桌面导航互换，自动收起下拉并复位顶栏底色。
+        window.matchMedia('(min-width: 768px)').addEventListener('change', function (e) {
+          if (!e.matches) return;
+          mm.classList.add('hidden');
+          mt.setAttribute('aria-expanded', 'false');
+          if (header) header.classList.remove('menu-open');
         });
       }
+    </script>
+
+    <script>
+      const root = document.documentElement;
+
+      // 向下滚动显示回顶，向上滚动显示浮窗；顶部 120px 固定为「向上」。
+      // 8px 阈值过滤触控回弹与惯性抖动。
+      let lastY = window.scrollY;
+      let scheduled = false;
+      const syncDirection = () => {
+        const y = window.scrollY;
+        const delta = y - lastY;
+        if (y < 120) root.dataset.scrollDir = 'up';
+        else if (Math.abs(delta) > 8) root.dataset.scrollDir = delta > 0 ? 'down' : 'up';
+        if (Math.abs(delta) > 8) lastY = y;
+        scheduled = false;
+      };
+      window.addEventListener('scroll', () => {
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(syncDirection);
+      }, { passive: true });
+      syncDirection();
+
+      // popover 触发器的展开态同步给辅助技术
+      document.querySelectorAll<HTMLButtonElement>('[popovertarget][aria-controls]').forEach((trigger) => {
+        const panel = document.getElementById(trigger.getAttribute('aria-controls') || '');
+        if (!panel?.hasAttribute('popover')) return;
+        const sync = () => trigger.setAttribute('aria-expanded', String(panel.matches(':popover-open')));
+        panel.addEventListener('toggle', sync);
+        sync();
+      });
     </script>
 
     <script is:inline>
@@ -440,5 +481,23 @@ const jsonLd = {
       })();
     </script>
 
+    <style>
+      /* 顶栏两端十字：压在竖轨与下边线交点；本体与 <768px 隐藏见 .crop-mark。 */
+      .topbar-crop {
+        bottom: -5px;
+      }
+      .topbar-crop--l {
+        left: max(calc(var(--frame-gutter) - 4.5px), calc(50% - var(--wrap-w) / 2 - 4.5px));
+      }
+      .topbar-crop--r {
+        right: max(calc(var(--frame-gutter) - 4.5px), calc(50% - var(--wrap-w) / 2 - 4.5px));
+      }
+      /* 展开时的同底（半透明 + 毛玻璃）：顶栏与下拉共用这一条，不实底、不推移正文。 */
+      .menu-panel,
+      .topbar.menu-open {
+        background-color: color-mix(in oklab, var(--bg) 96%, transparent);
+        backdrop-filter: blur(14px);
+      }
+    </style>
   </body>
 </html>

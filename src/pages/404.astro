@@ -12,7 +12,7 @@ import { i18n } from '@i18n';
   {/* 404 独占一屏（2026-11-27 收束）：外层撑满视口，页脚压到底，正文居中。
       撤掉 border line 描边按钮 → hair；按钮不再用实线框抢整页唯一 accent 语义
       （hover 升 accent 已足够）。其余不动——一屏结构本身没有档案装帧问题。 */}
-  <div class="flex min-h-svh flex-col">
+  <div class="flex min-h-[calc(100svh-var(--topbar-h))] flex-col">
     <section class="flex flex-1 items-center justify-center pt-20">
       <div class="text-center">
         <p class="font-mono text-[10.5px] tracking-[0.3em] text-[var(--faint)] mb-4">{i18n.notFound.error}</p>
