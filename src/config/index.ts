@@ -7,6 +7,7 @@ export { siteConfig } from './siteConfig'; // 全站级聚合（嵌套：site �
 // —— 页面板块 ——
 export { albumsConfig } from './albumsConfig'; // 影辑总开关
 export { weeklyConfig } from './weeklyConfig'; // 周刊总开关 + 评论开关
+export { seriesConfig } from './seriesConfig'; // 周刊系列登记：ID ↔ 系列标题
 export { projectsConfig } from './projectsConfig'; // GitHub 地址（拉取失败降级空态）
 export { elsewhereConfig } from './elsewhereConfig'; // 我在别处（外部触点）列表
 export { donationConfig } from './donationConfig'; // 赞助文案与方式
@@ -35,6 +36,7 @@ export { routesConfig } from './routesConfig'; // 站点核心路由路径
 export type { SiteConfig, Site, Profile, Background, Images, Wechat } from '@t/siteConfig';
 export type { Albums } from '@t/albums';
 export type { WeeklyConfig } from '@t/weekly';
+export type { SeriesConfig, SeriesEntry } from '@t/series';
 export type { ProjectsConfig } from '@t/github';
 export type { ElsewhereLink } from '@t/elsewhere';
 export type { Donation, DonationMethod } from '@t/donation';

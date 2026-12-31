@@ -1,0 +1,188 @@
+---
+// 秩序与回响 | EchoGarden | NEW
+// Repository: https://github.com/moewah/echogarden-astro.git
+// Copyright (c) EchoGarden (https://github.com/moewah/echogarden-astro)
+// Licensed under MIT
+
+// 周刊系列续接条（图版行）：正文之后、文末分享之前，零客户端 JS。
+// 数据与排序由 utils/series.ts 在构建期算好；本篇不作链接，标题 ink、兄弟 soft（字重相同）。
+import PhotoImg from '@components/PhotoImg.astro';
+import { i18n } from '@i18n';
+import { formatDate } from '@/utils/date';
+import type { WeeklySeries } from '@/utils/series';
+
+interface Props {
+  series: WeeklySeries;
+}
+const { series } = Astro.props;
+---
+
+<nav class="series" aria-label={i18n.weekly.series}>
+  <div class="series-head">
+    <span class="series-title"><b>{i18n.weekly.series}</b><em>{series.title}</em></span>
+    <span class="series-meta">{i18n.weekly.seriesCount.replace('{n}', String(series.items.length))}</span>
+  </div>
+  <ol class="series-list">
+    {
+      series.items.map((item) => (
+        <li class="series-item" aria-current={item.isCurrent ? 'page' : undefined}>
+          {item.isCurrent ? (
+            <div class="series-row">
+              <span class="series-thumb img-ph img-ph--post">
+                <PhotoImg src={item.post.data.cover} alt={item.title} width={192} height={108} loading="lazy" />
+              </span>
+              <span class="series-text">
+                <span class="series-no">{item.issue}</span>
+                <span class="series-name">{item.title}</span>
+              </span>
+              <time class="series-date" datetime={item.date.toISOString()}>{formatDate(item.date)}</time>
+            </div>
+          ) : (
+            <a class="series-row" href={item.href}>
+              <span class="series-thumb img-ph img-ph--post">
+                <PhotoImg src={item.post.data.cover} alt={item.title} width={192} height={108} loading="lazy" />
+              </span>
+              <span class="series-text">
+                <span class="series-no">{item.issue}</span>
+                <span class="series-name">{item.title}</span>
+              </span>
+              <time class="series-date" datetime={item.date.toISOString()}>{formatDate(item.date)}</time>
+            </a>
+          )}
+        </li>
+      ))
+    }
+  </ol>
+</nav>
+
+<style>
+  /* 与「文章目录」同构的行列表：每期左端 96×54 封面，期号叠在标题上方，日期右对齐。
+     accent 只给期号（编号语义）；本篇标题升 ink、兄弟 soft（字重相同），不设额外标签。 */
+  .series {
+    max-width: 680px;
+    margin: 44px auto 0;
+    border-top: 1px solid var(--hair);
+    border-bottom: 1px solid var(--hair);
+  }
+  .series-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 2px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .series-title {
+    display: inline-flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
+  }
+  .series-title b {
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+  .series-title em {
+    color: var(--faint);
+    font-size: 10.5px;
+    font-style: normal;
+    font-weight: 400;
+    letter-spacing: 0.18em;
+  }
+  .series-meta {
+    flex: none;
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+  .series-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .series-row {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 14px;
+    border-bottom: 1px solid var(--hair);
+    padding: 11px 2px;
+    color: var(--soft);
+    text-decoration: none;
+  }
+  .series-item:last-child .series-row {
+    border-bottom: 0;
+  }
+  .series-thumb {
+    display: block;
+    width: 96px;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border: 1px solid var(--hair);
+    background: var(--bg);
+    transition: border-color 0.2s ease;
+  }
+  .series-thumb > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .series-text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .series-no {
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .series-name {
+    font-size: 14.5px;
+    letter-spacing: 0.03em;
+    color: var(--soft);
+    transition: color 0.2s ease;
+  }
+  .series-date {
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+  a.series-row:hover .series-name,
+  a.series-row:focus-visible .series-name {
+    color: var(--accent);
+  }
+  a.series-row:hover .series-thumb,
+  a.series-row:focus-visible .series-thumb {
+    border-color: var(--accent);
+  }
+  /* 本篇：只把标题升到 ink（兄弟 soft，字重相同）。 */
+  .series-item[aria-current='page'] .series-name {
+    color: var(--ink);
+  }
+
+  @media (max-width: 640px) {
+    .series-row {
+      grid-template-columns: 72px minmax(0, 1fr) auto;
+      column-gap: 10px;
+    }
+    .series-thumb {
+      width: 72px;
+    }
+  }
+</style>

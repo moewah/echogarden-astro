@@ -82,6 +82,10 @@ const weekly = defineCollection({
       // AI 辅助阅读按钮：默认启用（详情页始终渲染），不支持配置关闭。
       author: z.string().optional(),
       tags: z.array(z.string()).optional(),
+      // 系列 ID：slug 风格，同一系列的多篇填入同一个 ID；留空 = 不属于任何系列。
+      // 联动面：须在 seriesConfig.series 登记（ID ↔ 标题）；未登记时降级不渲染系列条并构建 warn，
+      // 同一 ID 仅本篇时不渲染。展示名不写进文章，避免同 ID 多名漂移。
+      series: z.string().regex(/^[a-z0-9-]+$/).optional(),
       cover: z.union([image(), z.string()]),
       date: z.coerce.date(),
       updated: z.coerce.date().optional(),
